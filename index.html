@@ -369,35 +369,35 @@ a{color:inherit;text-decoration:none}
 /* ---------- desk additions ---------- */
 .search input{border:0;outline:0;background:none;font-family:inherit;font-size:12px;color:var(--ink);flex:1;min-width:0}
 .search input::placeholder{color:#a2aea9}
-.summary.six{grid-template-columns:repeat(5,1fr) 1.32fr}
-.summary.six .cell{padding:0 13px}
-.summary.six .v{font-size:20px}
-.summary.six .v em{font-size:9.5px;margin-right:5px}
-.summary.six .m{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.summary .k i.gold{background:var(--gold)}
-.summary .k i.gold2{background:#8a6b3a}
-.leftcol{display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0}
-.leftcol>.panel:first-child{flex:1;min-height:0}
+#v-desk .summary.six{grid-template-columns:repeat(5,1fr) 1.32fr}
+#v-desk .summary.six .cell{padding:0 13px}
+#v-desk .summary.six .v{font-size:20px}
+#v-desk .summary.six .v em{font-size:9.5px;margin-right:5px}
+#v-desk .summary.six .m{font-size:9.5px;overflow:hidden;text-overflow:ellipsis}
+#v-desk .summary .k i.gold{background:var(--gold)}
+#v-desk .summary .k i.gold2{background:#8a6b3a}
+#v-desk .leftcol{display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0}
+#v-desk .leftcol>.panel:first-child{flex:1;min-height:0}
 
 /* missed panel */
-.panel.missed{flex:none}
-.panel.missed .panel-head{padding:11px 16px 9px}
-.missed-hint{font-size:9.5px;color:#a3afaa}
-.missed-rows{max-height:122px;overflow-y:auto}
-.missed-row{display:grid;grid-template-columns:44px 1.4fr .62fr 1fr 132px;align-items:center;gap:8px;
+#v-desk .panel.missed{flex:none}
+#v-desk .panel.missed .panel-head{padding:11px 16px 9px}
+#v-desk .missed-hint{font-size:9.5px;color:#a3afaa}
+#v-desk .missed-rows{max-height:122px;overflow-y:auto}
+#v-desk .missed-row{display:grid;grid-template-columns:44px 1.4fr .62fr 1fr 132px;align-items:center;gap:8px;
   padding:0 16px;height:44px;border-bottom:1px solid #f4f1ea;font-size:12px}
-.missed-row:last-child{border-bottom:0}
-.missed-row .d{width:25px;height:25px;border-radius:8px;background:#fbf1dd;color:var(--warn);
+#v-desk .missed-row:last-child{border-bottom:0}
+#v-desk .missed-row .d{width:25px;height:25px;border-radius:8px;background:#fbf1dd;color:var(--warn);
   display:grid;place-items:center;font-size:11px;font-weight:600}
-.missed-row .nm b{font-size:12px;font-weight:500}
-.missed-row .nm span{font-size:9.5px;color:#a0aca7;margin-right:6px}
-.missed-row .tm{font-size:11px;color:var(--ink2)}
-.missed-row .st{font-size:10px;color:#a0aca7}
-.missed-row .acts{display:flex;gap:5px;justify-content:flex-end}
-.missed-row .acts button{height:25px;padding:0 9px;border-radius:7px;font-size:10.5px;
+#v-desk .missed-row .nm b{font-size:12px;font-weight:500}
+#v-desk .missed-row .nm span{font-size:9.5px;color:#a0aca7;margin-right:6px}
+#v-desk .missed-row .tm{font-size:11px;color:var(--ink2)}
+#v-desk .missed-row .st{font-size:10px;color:#a0aca7}
+#v-desk .missed-row .acts{display:flex;gap:5px;justify-content:flex-end}
+#v-desk .missed-row .acts button{height:25px;padding:0 9px;border-radius:7px;font-size:10.5px;
   border:1px solid var(--line);color:#6f7d78;background:#fff}
-.missed-row .acts button.ok{border-color:#cfe3d8;color:var(--ok);background:#f4faf7}
-.missed-empty{padding:14px 16px;font-size:11px;color:#a3afaa}
+#v-desk .missed-row .acts button.ok{border-color:#cfe3d8;color:var(--ok);background:#f4faf7}
+#v-desk .missed-empty{padding:14px 16px;font-size:11px;color:#a3afaa}
 
 /* toast */
 .toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,16px);z-index:9998;
@@ -486,13 +486,13 @@ a{color:inherit;text-decoration:none}
   #v-desk .top-actions{flex-wrap:wrap;gap:8px}
   #v-desk .top-actions .btn{height:38px;font-size:12.5px;flex:1;min-width:0}
   #v-desk .search{width:100%;height:42px;font-size:12.5px;order:-1}
-  #v-desk .summary.six{grid-template-columns:repeat(2,1fr);padding:8px 0}
+  #v-desk #v-desk .summary.six{grid-template-columns:repeat(2,1fr);padding:8px 0}
   #v-desk .summary.six .cell{padding:9px 12px;border-left:0;border-bottom:1px solid var(--line2)}
   #v-desk .summary.six .cell:nth-child(odd){border-left:1px solid var(--line2)}
   #v-desk .summary.six .cell:nth-last-child(-n+2){border-bottom:0}
   #v-desk .summary.six .v{font-size:19px}
   #v-desk .summary.six .k{font-size:10.5px}
-  #v-desk .summary.six .m{font-size:9.5px}
+  #v-desk #v-desk .summary.six .m{font-size:9.5px}
   #v-desk .content{grid-template-columns:1fr;gap:12px}
   #v-desk .col{order:-1;gap:12px}
   #v-desk .panel{overflow:visible}
