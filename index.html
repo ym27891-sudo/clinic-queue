@@ -644,6 +644,15 @@ a{color:inherit;text-decoration:none}
   #v-file .fmain{gap:10px}
 }
 
+/* ---------- print: hide screen-only chrome ---------- */
+@media print{
+  #v-file .no-print,
+  #v-file #f-today-count,
+  #v-file #f-note-hint,
+  #v-file .fvisit .d,
+  #v-file .fnote-foot span{display:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -1180,7 +1189,7 @@ a{color:inherit;text-decoration:none}
 
     <div class="fgrid">
       <section class="fcard">
-        <div class="fcard-h"><h2>بيانات المريض</h2><span>قابلة للتعديل</span></div>
+        <div class="fcard-h"><h2>بيانات المريض</h2><span class="no-print">قابلة للتعديل</span></div>
         <div class="frow"><label>السن</label><input id="pi-age" class="num" placeholder="٣٤"></div>
         <div class="frow"><label>التاريخ المرضي</label><input id="pi-history" placeholder="ضغط / سكر / عمليات سابقة"></div>
         <div class="frow"><label>الحساسية</label><input id="pi-allergy" placeholder="لا يوجد"></div>
