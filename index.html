@@ -490,16 +490,13 @@ a{color:inherit;text-decoration:none}
   #v-desk .top-actions{flex-wrap:wrap;gap:8px}
   #v-desk .top-actions .btn{height:38px;font-size:12.5px;flex:1;min-width:0}
   #v-desk .search{width:100%;height:42px;font-size:12.5px;order:-1}
-  #v-desk #v-desk .summary.six{grid-template-columns:repeat(2,1fr);padding:8px 0}
+  #v-desk .summary.six{grid-template-columns:repeat(2,1fr);padding:8px 0}
   #v-desk .summary.six .cell{padding:9px 12px;border-left:0;border-bottom:1px solid var(--line2)}
   #v-desk .summary.six .cell:nth-child(odd){border-left:1px solid var(--line2)}
   #v-desk .summary.six .cell:nth-last-child(-n+2){border-bottom:0}
-  #v-desk .summary.six .cell:last-child{grid-column:1/-1;border-left:0;border-top:1px solid var(--line2)}
-  #v-desk .summary.six .cell:last-child .v{font-size:22px}
-  #v-desk .summary.six .cell:last-child .m{font-size:10px}
   #v-desk .summary.six .v{font-size:19px}
   #v-desk .summary.six .k{font-size:10.5px}
-  #v-desk #v-desk .summary.six .m{font-size:9.5px}
+  #v-desk .summary.six .m{font-size:9.5px}
   #v-desk .content{grid-template-columns:1fr;gap:12px}
   #v-desk .col{order:-1;gap:12px}
   #v-desk .panel{overflow:visible}
@@ -712,8 +709,18 @@ a{color:inherit;text-decoration:none}
 }
 
 /* ---------- settings modal: clinic name field ---------- */
-.prow input.wide-in{width:auto;flex:1;max-width:230px;text-align:right;padding:0 10px;font-size:12.5px}
+.prow input.wide-in{width:auto;flex:1;max-width:250px;text-align:right;padding:0 14px;height:38px;font-size:13px}
+.prow select.dt-sel{flex:1;max-width:230px;height:38px;border:1px solid var(--line);border-radius:10px;background:#fdfcf9;color:var(--ink);font-family:inherit;font-size:12.5px;padding:0 12px;text-align:right;outline:0}
+.btn.armed{background:#8c2f2a;border-color:#8c2f2a;color:#fff}
 #v-desk .side-brand strong.clinic-name{font-size:12px;line-height:1.35}
+
+/* ---------- patient day picker: full cards, no clipping (mobile) ---------- */
+@media (max-width:560px){
+  #v-patient .days{display:grid;grid-template-columns:1fr 1fr;gap:7px;overflow:visible;padding-bottom:0}
+  #v-patient .day{min-width:0;padding:9px 8px}
+  #v-patient .day b{font-size:11.5px}
+  #v-patient .day span{font-size:13px}
+}
 
 </style>
 </head>
@@ -1127,7 +1134,7 @@ a{color:inherit;text-decoration:none}
         <button class="modal-x" id="d-hmodal-x" aria-label="إغلاق">×</button>
       </div>
       <div class="modal-body">
-        <label class="prow"><span>يوم الحجز</span><input id="s-date" type="date" class="dt"></label>
+        <label class="prow"><span>يوم الحجز</span><select id="s-date" class="dt-sel"></select></label>
         <label class="prow"><span>مواعيد العمل</span><span class="times"><input id="s-from" type="time"><em>لـ</em><input id="s-to" type="time"></span></label>
         <label class="prow"><span>أقصى عدد حجوزات في اليوم</span><input id="s-cap" class="num" inputmode="numeric" value="٢٤"></label>
         <div class="prow danger"><span>بداية يوم جديد</span><button class="btn ghost tiny" id="s-reset">مسح حجوزات اليوم</button></div>
@@ -1426,28 +1433,34 @@ function current(){
 }
 function callable(){ return state.bookings.filter(function(b){ return (b.status==='waiting'||b.status==='present') && (b.date||state.date)===state.date; }).sort(sorted); }
 function upcomingAfter(order){ return callable().filter(function(b){ return b.order>order; }); }
+function todayBookings(){
+  return state.bookings.filter(function(b){ return (b.date||state.date)===state.date; });
+}
 function counts(){
-  var c={total:state.bookings.length,newb:0,present:0,waiting:0,missed:0,noshow:0,cancelled:0,done:0};
-  state.bookings.forEach(function(b){
+  var c={total:0,newb:0,present:0,waiting:0,missed:0,noshow:0,cancelled:0,done:0};
+  todayBookings().forEach(function(b){
+    if(b.status==='cancelled'){ c.cancelled++; return; }
+    c.total++;
     if(b.status==='booked'){ c.newb++; c.waiting++; }
     else if(b.status==='waiting'){ c.waiting++; }
     else if(b.status==='present'||b.status==='in'||b.status==='called'){ c.present++; }
     else if(b.status==='done'){ c.present++; c.done++; }
-    else if(b.status==='cancelled'){ c.cancelled++; }
-    else if(b.status==='missed'){ c.missed++; }
-    else if(b.status==='noshow'){ c.noshow++; }
+    else if(b.status==='missed'||b.status==='noshow'){ c.missed++; if(b.status==='noshow') c.noshow++; }
+    else { c.waiting++; }
   });
   return c;
 }
-function revenue(){
-  var r=0;
-  state.bookings.forEach(function(b){ if(b.status==='done'){ r += (state.prices[b.type]||0); } });
-  return r;
-}
 function typeCounts(){
   var o={'كشف جديد':0,'إعادة':0,'استشارة':0};
-  state.bookings.forEach(function(b){ if(b.status!=='cancelled'&&b.status!=='noshow'&&o[b.type]!==undefined) o[b.type]++; });
+  todayBookings().forEach(function(b){
+    if(b.status!=='cancelled'&&o[b.type]!==undefined) o[b.type]++;
+  });
   return o;
+}
+function revenue(){
+  var tc=typeCounts(), r=0;
+  Object.keys(tc).forEach(function(k){ r += tc[k]*(state.prices[k]||0); });
+  return r;
 }
 
 /* ================= actions ================= */
@@ -1602,7 +1615,7 @@ function renderDesk(){
   txt('d-missedv',ar(c.missed+c.noshow)); txt('d-missedm',ar(c.missed)+' لسه');
   txt('d-missednote', c.missed? 'مستنيين يرجعوا للطابور' : 'الرقم محفوظ وممكن يرجع');
   txt('d-cancelv',ar(c.cancelled));
-  txt('d-cancelm',ar(c.total?Math.round(c.cancelled/c.total*100):0)+'٪');
+  txt('d-cancelm',ar((c.total+c.cancelled)?Math.round(c.cancelled/(c.total+c.cancelled)*100):0)+'٪');
   var lastCancel=null; state.bookings.forEach(function(b){ if(b.status==='cancelled'&&(!lastCancel||b.slot>lastCancel.slot)) lastCancel=b; });
   txt('d-cancelnote', lastCancel? 'آخر إلغاء '+fmtTime(lastCancel.slot) : 'مفيش إلغاء');
   txt('d-money',arMoney(rev));
@@ -1849,7 +1862,7 @@ function renderFiles(){
   if(q) list=list.filter(function(p){ return p.name.indexOf(q)>=0 || (digits(q)&&digits(p.phone).indexOf(digits(q))>=0); });
   txt('fl-count',ar(list.length)+' مريض');
   el('fl-rows').innerHTML = list.map(function(p){
-    var age=(state.pinfo&&state.pinfo[p.phone]&&state.pinfo[p.phone].age)? ar(state.pinfo[p.phone].age)+' سنة':'—';
+    var age=(state.pinfo&&state.pinfo[p.phone]&&state.pinfo[p.phone].age)? ar(state.pinfo[p.phone].age)+' سنة':'';
     return '<div class="flrow" data-file="'+encodeURIComponent(p.phone)+'">'+
       '<div class="nm"><div class="av">'+initials(p.name)+'</div><div><b>'+p.name+'</b><span>'+age+'</span></div></div>'+
       '<div class="ph">'+p.phone+'</div>'+
@@ -2032,11 +2045,22 @@ function wire(){
       el('s-clinic').value=state.clinic||'عيادة د. سلمى عبد الرحمن';
     }
   };
+  function fillDateOptions(){
+    var sel=el('s-date'); if(!sel) return;
+    var base=state.date||'2026-12-21', html='';
+    for(var i=-1;i<30;i++){
+      var iso=addDays(base,i), lb=dayLabel(iso), dd=new Date(iso+'T12:00:00');
+      var lbl=lb.wd+' · '+ar(dd.getDate())+'/'+ar(dd.getMonth()+1)+'/'+ar(dd.getFullYear());
+      html+='<option value="'+iso+'">'+lbl+'</option>';
+    }
+    sel.innerHTML=html;
+  }
   var hb=el('d-hmodal');
   openHours=function(show){
     if(!hb) return;
     hb.hidden=!show;
     if(show){
+      fillDateOptions();
       el('s-date').value=state.date||'2026-12-21';
       el('s-from').value=minsToHM(state.shift.start);
       el('s-to').value=minsToHM(state.shift.end);
@@ -2067,8 +2091,18 @@ function wire(){
     if(cn) state.clinic=cn;
     persist(); renderAll(); openModal(false); toast('اتحفظت الإعدادات');
   });
-  var rs=el('s-reset');
+  var rs=el('s-reset'), resetArmed=false, resetTimer=null;
+  function resetDisarm(){
+    resetArmed=false; clearTimeout(resetTimer);
+    if(rs){ rs.textContent='مسح حجوزات اليوم'; rs.classList.remove('armed'); }
+  }
   if(rs) rs.addEventListener('click',function(){
+    if(!resetArmed){
+      resetArmed=true; rs.textContent='متأكد؟ اضغط تاني للمسح'; rs.classList.add('armed');
+      clearTimeout(resetTimer); resetTimer=setTimeout(resetDisarm,5000);
+      return;
+    }
+    resetDisarm();
     state.bookings=[]; state.calledId=null; persist(); renderAll(); openHours(false);
     toast('اتمسحت حجوزات اليوم — ابدأ من جديد');
   });
