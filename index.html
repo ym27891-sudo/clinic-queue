@@ -593,6 +593,18 @@ a{color:inherit;text-decoration:none}
     .fgrid{grid-template-columns:1fr}
   }
 
+/* ---------- desk settings + scroll ---------- */
+#v-desk .rows{overflow-y:auto}
+#v-desk .nav a{cursor:pointer}
+.modal-card.wide{width:470px;max-height:88vh;overflow:auto}
+.prow .times{display:flex;align-items:center;gap:7px;flex:1;justify-content:flex-end}
+.prow .times input{width:auto;flex:1;max-width:110px;text-align:center}
+.prow .times em{font-style:normal;font-size:11px;color:var(--muted)}
+.prow input.dt{width:auto;flex:1;max-width:180px;text-align:right;padding:0 10px;direction:ltr}
+.prow.danger{border-top:1px solid var(--line2);margin-top:2px;padding-top:12px}
+.prow.danger .btn{height:30px;font-size:11px;color:var(--bad);border-color:#eddbd6}
+@media (max-width:900px){ .modal-card.wide{width:calc(100vw - 28px)} #v-desk .rows{overflow-y:visible} }
+
 </style>
 </head>
 <body>
@@ -972,22 +984,26 @@ a{color:inherit;text-decoration:none}
     </div>
   </main>
   <div class="modal" id="d-modal" hidden>
-    <div class="modal-card">
+    <div class="modal-card wide">
       <div class="modal-head">
         <div>
-          <h3>أسعار الزيارات</h3>
-          <p>الأسعار دي بتتحسب في ملخص اليوم لما المريض يخلص كشفه.</p>
+          <h3>إعدادات العيادة</h3>
+          <p>اليوم ومواعيد العمل وعدد الحجوزات والأسعار — كلها بتتطبق على الشاشات فورًا.</p>
         </div>
         <button class="modal-x" id="d-modal-x" aria-label="إغلاق">×</button>
       </div>
       <div class="modal-body">
-        <label class="prow"><span>كشف جديد</span><input id="p-price-new" class="num" inputmode="numeric" value="٣٠٠"><em>ج.م</em></label>
-        <label class="prow"><span>إعادة</span><input id="p-price-re" class="num" inputmode="numeric" value="١٠٠"><em>ج.م</em></label>
-        <label class="prow"><span>استشارة</span><input id="p-price-cons" class="num" inputmode="numeric" value="٢٠٠"><em>ج.م</em></label>
+        <label class="prow"><span>يوم الحجز</span><input id="s-date" type="date" class="dt"></label>
+        <label class="prow"><span>مواعيد العمل</span><span class="times"><input id="s-from" type="time"><em>لـ</em><input id="s-to" type="time"></span></label>
+        <label class="prow"><span>أقصى عدد حجوزات في اليوم</span><input id="s-cap" class="num" inputmode="numeric" value="٢٤"></label>
+        <label class="prow"><span>سعر الكشف الجديد</span><input id="p-price-new" class="num" inputmode="numeric" value="٣٠٠"><em>ج.م</em></label>
+        <label class="prow"><span>سعر الإعادة</span><input id="p-price-re" class="num" inputmode="numeric" value="١٠٠"><em>ج.م</em></label>
+        <label class="prow"><span>سعر الاستشارة</span><input id="p-price-cons" class="num" inputmode="numeric" value="٢٠٠"><em>ج.م</em></label>
+        <div class="prow danger"><span>بداية يوم جديد</span><button class="btn ghost tiny" id="s-reset">مسح حجوزات اليوم</button></div>
       </div>
       <div class="modal-foot">
         <button class="btn ghost" id="d-modal-cancel">إلغاء</button>
-        <button class="btn primary" id="d-modal-save">حفظ الأسعار</button>
+        <button class="btn primary" id="d-modal-save">حفظ الإعدادات</button>
       </div>
     </div>
   </div>
@@ -1153,6 +1169,7 @@ function digits(s){ return unar(s).replace(/[^0-9]/g,''); }
 /* ================= state ================= */
 var KEY='clinic_state_v1', CH='clinic-queue-v1';
 var INSTANCE=Math.random().toString(36).slice(2);
+var openModal=function(){};
 var state=null, chan=null, selSlot=null, selType='كشف جديد', filter='all', q='';
 var audioOn=false, actx=null, lastAnnounced=null, lastMin=-1, route='home', fileId=null, lastFileId=null;
 
@@ -1181,7 +1198,8 @@ function seed(){
   return {
     v:1,
     clock:{base:Date.parse('2026-12-21T17:24:00'), at:Date.now()},
-    shift:{start:900, end:1260, step:20, day:'الاثنين ٢١ ديسمبر ٢٠٢٦', closed:false},
+    date:'2026-12-21', cap:24,
+    shift:{start:900, end:1260, step:20, closed:false},
     prices:{'كشف جديد':300,'إعادة':100,'استشارة':200},
     bookings:b, calledId:'b8', online:true, myBooking:'b11',
     ages:{'٠١٠٠ ١١٢ ٢٢ ٣٣':34,'٠١٢٨ ٥٥٥ ٦٦٧٧':29,'٠١١٤ ٧٧٧ ٨٨٩٩':41,'٠١٠٣ ٤٤٤ ٥٥٦٦':37,'٠١٠٠ ٢٢٢ ٣٣٤٤':45},
@@ -1222,7 +1240,14 @@ function refresh(){
 function nowMs(){ return state.clock.base + (Date.now()-state.clock.at); }
 function nowMin(){ var d=new Date(nowMs()); return d.getHours()*60+d.getMinutes(); }
 function clockText(){ var d=new Date(nowMs()); return fmtTime(d.getHours()*60+d.getMinutes()); }
-function dateText(){ return state.shift.day; }
+function dateText(){
+  try{
+    var d=new Date((state.date||'2026-12-21')+'T12:00:00');
+    return new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(d);
+  }catch(e){ return state.date||''; }
+}
+function minsToHM(m){ var h=Math.floor(m/60), mi=m%60; return (h<10?'0':'')+h+':'+(mi<10?'0':'')+mi; }
+function hmToMins(v){ var p=String(v||'').split(':'); if(p.length<2) return null; return (+p[0])*60+(+p[1]); }
 
 /* ================= queries ================= */
 function byId(id){ for(var i=0;i<state.bookings.length;i++){ if(state.bookings[i].id===id) return state.bookings[i]; } return null; }
@@ -1318,6 +1343,8 @@ function bookNow(){
     return digits(b.phone)===digits(phone) && ['cancelled','done','missed','noshow'].indexOf(b.status)<0;
   }).sort(sorted)[0];
   if(mine){ showDup(mine); return; }
+  var liveCount=state.bookings.filter(function(b){ return b.status!=='cancelled'; }).length;
+  if(liveCount>=(state.cap||24)){ toast('وصلنا أقصى عدد حجوزات اليوم ('+ar(state.cap)+') — كلّم الاستقبال'); return; }
   var taken=state.bookings.some(function(b){ return b.slot===selSlot && b.status!=='cancelled'; });
   if(taken){ toast('الموعد ده اتحجز في نفس اللحظة — اختار موعد تاني'); renderPatient(); return; }
   var num=0; state.bookings.forEach(function(b){ if(b.num>num) num=b.num; });
@@ -1417,9 +1444,9 @@ function renderDesk(){
   txt('f-all',ar(c.total)); txt('f-waiting',ar(c.waiting)); txt('f-present',ar(c.present)); txt('f-cancelled',ar(c.cancelled));
 
   var list=filtered();
-  var shown=list.slice(0,10);
+  var shown=list;
   el('d-rows').innerHTML = shown.map(rowHTML).join('') || '<div class="missed-empty">مفيش حجوزات مطابقة</div>';
-  txt('d-foot','عرض '+ar(shown.length)+' من '+ar(list.length)+' حجز · بيتم التحديث لحظيًا');
+  txt('d-foot','عرض '+ar(shown.length)+' حجز · بيتم التحديث لحظيًا');
 
   var cur=current();
   if(cur){
@@ -1763,15 +1790,19 @@ function wire(){
   });
 
   var mb=el('d-modal');
-  function openModal(show){
+  openModal=function(show){
     if(!mb) return;
     mb.hidden=!show;
     if(show){
       el('p-price-new').value=ar(state.prices['كشف جديد']);
       el('p-price-re').value=ar(state.prices['إعادة']);
       el('p-price-cons').value=ar(state.prices['استشارة']);
+      el('s-date').value=state.date||'2026-12-21';
+      el('s-from').value=minsToHM(state.shift.start);
+      el('s-to').value=minsToHM(state.shift.end);
+      el('s-cap').value=ar(state.cap||24);
     }
-  }
+  };
   ['d-settings-btn','d-hours-btn'].forEach(function(id){ var b=el(id); if(b) b.addEventListener('click',function(){ openModal(true); }); });
   var mx=el('d-modal-x'); if(mx) mx.addEventListener('click',function(){ openModal(false); });
   var mc=el('d-modal-cancel'); if(mc) mc.addEventListener('click',function(){ openModal(false); });
@@ -1780,7 +1811,20 @@ function wire(){
     state.prices['كشف جديد']=parseInt(digits(el('p-price-new').value)||'0',10)||0;
     state.prices['إعادة']=parseInt(digits(el('p-price-re').value)||'0',10)||0;
     state.prices['استشارة']=parseInt(digits(el('p-price-cons').value)||'0',10)||0;
-    persist(); renderAll(); openModal(false); toast('تم حفظ الأسعار');
+    var f=hmToMins(el('s-from').value), t=hmToMins(el('s-to').value);
+    if(f!==null&&t!==null&&t>f){ state.shift.start=f; state.shift.end=t; }
+    state.cap=parseInt(digits(el('s-cap').value)||'0',10)||24;
+    var nd=el('s-date').value;
+    if(nd && nd!==state.date){
+      state.date=nd; state.bookings=[]; state.calledId=null;
+      toast('بدأنا يوم '+nd+' — الحجوزات اتفضّت');
+    }
+    persist(); renderAll(); openModal(false); toast('اتحفظت الإعدادات');
+  });
+  var rs=el('s-reset');
+  if(rs) rs.addEventListener('click',function(){
+    state.bookings=[]; state.calledId=null; persist(); renderAll(); openModal(false);
+    toast('اتمسحت حجوزات اليوم — ابدأ من جديد');
   });
 
   var segs=document.querySelectorAll('#v-patient .seg button');
@@ -1812,8 +1856,28 @@ function wire(){
     var f=e.target.closest('[data-file]'); if(!f) return;
     location.hash='#file/'+encodeURIComponent(f.getAttribute('data-file'));
   });
+  var qcard=document.querySelector('#v-desk .queue');
+  var tpanel=document.querySelector('#v-desk .leftcol .panel');
   document.querySelectorAll('#v-desk .nav a').forEach(function(a){
-    if(a.textContent.indexOf('ملفات المرضى')>=0){ a.setAttribute('href','#files'); a.style.cursor='pointer'; }
+    var t=a.textContent.trim();
+    if(t.indexOf('ملفات المرضى')>=0){ a.setAttribute('href','#files'); a.style.cursor='pointer'; return; }
+    if(t.indexOf('التقارير')>=0){ a.parentNode.removeChild(a); return; }
+    a.style.cursor='pointer';
+    a.addEventListener('click',function(){
+      if(t.indexOf('الدور والنداء')>=0 && qcard){ qcard.scrollIntoView({behavior:'smooth',block:'center'}); }
+      else if(t.indexOf('المواعيد')>=0 || t.indexOf('الإعدادات')>=0){ openModal(true); }
+      else if(tpanel){ filter='all'; q=''; var se0=el('d-search'); if(se0) se0.value=''; renderDesk(); tpanel.scrollIntoView({behavior:'smooth',block:'start'}); }
+    });
+  });
+  var qbtn=document.querySelectorAll('#v-desk .top-actions .btn.ghost');
+  for(var qi=0;qi<qbtn.length;qi++) qbtn[qi].addEventListener('click',function(){
+    var qr=document.querySelector('#v-desk .qr');
+    if(qr) qr.scrollIntoView({behavior:'smooth',block:'center'});
+    toast('كود الحجز — المريض يمسحه بكاميرا الموبايل');
+  });
+  var allLink=document.querySelector('#v-desk .panel-foot a');
+  if(allLink) allLink.addEventListener('click',function(){
+    filter='all'; q=''; var se1=el('d-search'); if(se1) se1.value=''; renderDesk(); toast('بنعرض كل حجوزات اليوم');
   });
   var fl=el('fl-rows');
   if(fl) fl.addEventListener('click',function(e){
