@@ -630,7 +630,19 @@ a{color:inherit;text-decoration:none}
 #v-file .fatt-empty{grid-column:1/-1;font-size:11px;color:#a3afaa;padding:10px 2px}
 @media (max-width:900px){ #v-file .fatt-grid{grid-template-columns:repeat(3,1fr)} }
 @media print{ #v-file .fatt-up,#v-file .fatt .del,#v-file #pi-save{display:none!important}
-  #v-file .fatt{aspect-ratio:auto;height:64px} #v-file .frow input{border:0;background:none;padding:0} }
+  #v-file .fatt-grid{grid-template-columns:repeat(3,1fr);gap:10px}
+  #v-file .fatt{aspect-ratio:auto;height:120px;border-color:#ccc}
+  #v-file .fatt .nm{font-size:9px;background:#fff} #v-file .frow input{border:0;background:none;padding:0} }
+
+/* ---------- print refinements ---------- */
+@media print{
+  .toast{display:none!important}
+  #v-file .fhist-head{grid-template-columns:104px 92px 1fr 1.6fr;font-size:9px}
+  #v-file .fhist-row{grid-template-columns:104px 92px 1fr 1.6fr;font-size:10.5px}
+  #v-file .fhist-head span,#v-file .fhist-row .dt,#v-file .fhist-row .ty,#v-file .fhist-row .dr{white-space:nowrap}
+  #v-file .fcard{padding:12px 14px}
+  #v-file .fmain{gap:10px}
+}
 
 </style>
 </head>
