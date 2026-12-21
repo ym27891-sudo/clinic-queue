@@ -710,6 +710,7 @@ a{color:inherit;text-decoration:none}
 
 /* ---------- settings modal: clinic name field ---------- */
 .prow input.wide-in{width:auto;flex:1;max-width:250px;text-align:right;padding:0 14px;height:38px;font-size:13px}
+.prow select.t-sel{flex:1;max-width:96px;min-width:0;height:38px;border:1px solid var(--line);border-radius:10px;background:#fdfcf9;color:var(--ink);font-family:inherit;font-size:12.5px;padding:0 8px;text-align:center;outline:0}
 .prow select.dt-sel{flex:1;max-width:230px;height:38px;border:1px solid var(--line);border-radius:10px;background:#fdfcf9;color:var(--ink);font-family:inherit;font-size:12.5px;padding:0 12px;text-align:right;outline:0}
 .btn.armed{background:#8c2f2a;border-color:#8c2f2a;color:#fff}
 #v-desk .side-brand strong.clinic-name{font-size:12px;line-height:1.35}
@@ -730,6 +731,15 @@ a{color:inherit;text-decoration:none}
   .prow input.wide-in{max-width:none;min-width:0}
   .prow select.dt-sel{max-width:none;min-width:0;flex:1}
   .prow .times{flex:1;min-width:0}
+}
+
+/* ---------- mobile topbar: everything fits, nothing clipped ---------- */
+@media (max-width:560px){
+  #v-desk .side{position:static;flex-wrap:wrap;row-gap:8px;padding-bottom:9px}
+  #v-desk .nav{flex:1 0 100%;flex-wrap:wrap;overflow:visible;gap:6px;margin:0}
+  #v-desk .nav a{flex:1 1 auto;justify-content:center;font-size:11px;padding:0 9px;min-width:0}
+  #v-desk .nav a svg{width:14px;height:14px;flex:none}
+  .prow select.t-sel{max-width:none}
 }
 
 </style>
@@ -1145,7 +1155,7 @@ a{color:inherit;text-decoration:none}
       </div>
       <div class="modal-body">
         <label class="prow"><span>يوم الحجز</span><select id="s-date" class="dt-sel"></select></label>
-        <label class="prow"><span>مواعيد العمل</span><span class="times"><input id="s-from" type="time"><em>لـ</em><input id="s-to" type="time"></span></label>
+        <label class="prow"><span>مواعيد العمل</span><span class="times"><select id="s-from" class="t-sel"></select><em>لـ</em><select id="s-to" class="t-sel"></select></span></label>
         <label class="prow"><span>أقصى عدد حجوزات في اليوم</span><input id="s-cap" class="num" inputmode="numeric" value="٢٤"></label>
         <div class="prow danger"><span>بداية يوم جديد</span><button class="btn ghost tiny" id="s-reset">مسح حجوزات اليوم</button></div>
       </div>
@@ -1735,7 +1745,11 @@ function renderPatient(){
   txt('p-avail', avail? ar(avail)+' مواعيد متاحة الليلة' : 'مفيش مواعيد متاحة');
   txt('p-chosen', selSlot!==null? fmtShort(selSlot)+' · '+selType : 'اختار موعد');
   var segs=document.querySelectorAll('#v-patient .seg button');
-  for(var i=0;i<segs.length;i++){ segs[i].className = segs[i].getAttribute('data-type')===selType? 'on':''; }
+  for(var i=0;i<segs.length;i++){
+    segs[i].className = segs[i].getAttribute('data-type')===selType? 'on':'';
+    var em=segs[i].querySelector('em'), ty=segs[i].getAttribute('data-type');
+    if(em) em.textContent=ar(state.prices[ty]||0)+' ج.م';
+  }
 }
 
 /* ================= tv render ================= */
@@ -2065,12 +2079,20 @@ function wire(){
     }
     sel.innerHTML=html;
   }
+  function fillTimeOptions(){
+    var html='';
+    for(var m=0;m<24*60;m+=30){
+      var h=Math.floor(m/60), mi=m%60;
+      html+='<option value="'+minsToHM(m)+'">'+ar(h)+':'+ar(mi<10?'0'+mi:mi)+'</option>';
+    }
+    ['s-from','s-to'].forEach(function(id){ var s2=el(id); if(s2) s2.innerHTML=html; });
+  }
   var hb=el('d-hmodal');
   openHours=function(show){
     if(!hb) return;
     hb.hidden=!show;
     if(show){
-      fillDateOptions();
+      fillDateOptions(); fillTimeOptions();
       el('s-date').value=state.date||'2026-12-21';
       el('s-from').value=minsToHM(state.shift.start);
       el('s-to').value=minsToHM(state.shift.end);
