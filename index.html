@@ -605,6 +605,33 @@ a{color:inherit;text-decoration:none}
 .prow.danger .btn{height:30px;font-size:11px;color:var(--bad);border-color:#eddbd6}
 @media (max-width:900px){ .modal-card.wide{width:calc(100vw - 28px)} #v-desk .rows{overflow-y:visible} }
 
+/* ---------- patient file: info + attachments ---------- */
+#v-file .frow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line2)}
+#v-file .frow:last-of-type{border-bottom:0}
+#v-file .frow label{font-size:11.5px;color:var(--ink2);width:96px;flex:none}
+#v-file .frow input{flex:1;height:34px;border:1px solid var(--line);border-radius:10px;background:#fdfcf9;
+  padding:0 10px;font-family:inherit;font-size:12.5px;color:var(--ink);outline:0}
+#v-file .frow input:focus{border-color:#bcd2c9;background:#fff}
+#v-file #pi-save{height:36px;margin-top:10px;font-size:12px}
+#v-file .fatt-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+#v-file .fatt{position:relative;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#faf8f3;
+  aspect-ratio:1/1;display:grid;place-items:center;cursor:pointer}
+#v-file .fatt img{width:100%;height:100%;object-fit:cover}
+#v-file .fatt .pdf{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:9.5px;color:#a8503f}
+#v-file .fatt .pdf svg{width:24px;height:24px}
+#v-file .fatt .del{position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;
+  background:rgba(20,30,28,.72);color:#fff;font-size:12px;line-height:1;display:grid;place-items:center}
+#v-file .fatt .nm{position:absolute;bottom:0;right:0;left:0;background:rgba(255,255,255,.92);
+  font-size:8.5px;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#5c6b66}
+#v-file .fatt-up{display:flex;align-items:center;justify-content:center;height:42px;border:1px dashed #cdd8d2;
+  border-radius:11px;font-size:11.5px;color:var(--brand);cursor:pointer;background:#f8fbf9}
+#v-file .fatt-up input{display:none}
+#v-file .fatt-hint{font-size:9.5px;color:#a3afaa;margin-top:7px;line-height:1.8}
+#v-file .fatt-empty{grid-column:1/-1;font-size:11px;color:#a3afaa;padding:10px 2px}
+@media (max-width:900px){ #v-file .fatt-grid{grid-template-columns:repeat(3,1fr)} }
+@media print{ #v-file .fatt-up,#v-file .fatt .del,#v-file #pi-save{display:none!important}
+  #v-file .fatt{aspect-ratio:auto;height:64px} #v-file .frow input{border:0;background:none;padding:0} }
+
 </style>
 </head>
 <body>
@@ -1136,6 +1163,27 @@ a{color:inherit;text-decoration:none}
         <div class="fcard-h"><h2>ملاحظات الدكتور</h2><span>بتتحفظ في الملف</span></div>
         <textarea id="f-note" placeholder="التشخيص، العلاج، ملاحظات المتابعة…"></textarea>
         <div class="fnote-foot"><span id="f-note-hint">آخر حفظ: —</span><button class="btn primary" id="f-save">حفظ الملاحظات</button></div>
+      </section>
+    </div>
+
+    <div class="fgrid">
+      <section class="fcard">
+        <div class="fcard-h"><h2>بيانات المريض</h2><span>قابلة للتعديل</span></div>
+        <div class="frow"><label>السن</label><input id="pi-age" class="num" placeholder="٣٤"></div>
+        <div class="frow"><label>التاريخ المرضي</label><input id="pi-history" placeholder="ضغط / سكر / عمليات سابقة"></div>
+        <div class="frow"><label>الحساسية</label><input id="pi-allergy" placeholder="لا يوجد"></div>
+        <div class="frow"><label>ملاحظات عامة</label><input id="pi-notes" placeholder="أي حاجة مهمة عن المريض"></div>
+        <button class="btn primary" id="pi-save">حفظ البيانات</button>
+      </section>
+
+      <section class="fcard">
+        <div class="fcard-h"><h2>المرفقات</h2><span id="f-att-count">٠ ملف</span></div>
+        <div class="fatt-grid" id="f-atts"></div>
+        <label class="fatt-up">
+          <input type="file" id="f-file" multiple accept="image/*,application/pdf">
+          <span>+ ارفع أشعة / تحاليل / روشتة (صورة أو PDF)</span>
+        </label>
+        <p class="fatt-hint">حد أقصى ٢ ميجا للملف · الصور بتتصغّر تلقائيًا · التخزين محلي على الجهاز (نسخة تجريبية)</p>
       </section>
     </div>
 
@@ -1677,6 +1725,43 @@ function renderFiles(){
 }
 
 /* ================= patient file ================= */
+function patientRec(phone){
+  if(!state.pinfo) state.pinfo={};
+  if(!state.pinfo[phone]) state.pinfo[phone]={age:'',history:'',allergy:'',notes:''};
+  return state.pinfo[phone];
+}
+function attsOf(phone){ if(!state.atts) state.atts={}; if(!state.atts[phone]) state.atts[phone]=[]; return state.atts[phone]; }
+function dataUrlToBlob(u){
+  var p=u.split(','), m=p[0].match(/:(.*?);/)[1], bin=atob(p[1]), n=bin.length, arr=new Uint8Array(n);
+  while(n--) arr[n]=bin.charCodeAt(n);
+  return new Blob([arr],{type:m});
+}
+function compressImage(file, cb){
+  var img=new Image(), url=URL.createObjectURL(file);
+  img.onload=function(){
+    var max=1200, w=img.width, h=img.height;
+    if(w>max||h>max){ var r=Math.min(max/w,max/h); w=Math.round(w*r); h=Math.round(h*r); }
+    var c=document.createElement('canvas'); c.width=w; c.height=h;
+    c.getContext('2d').drawImage(img,0,0,w,h);
+    URL.revokeObjectURL(url);
+    try{ cb(c.toDataURL('image/jpeg',0.72)); }catch(e){ cb(null); }
+  };
+  img.onerror=function(){ URL.revokeObjectURL(url); cb(null); };
+  img.src=url;
+}
+function renderAtts(phone){
+  var atts=attsOf(phone);
+  txt('f-att-count', ar(atts.length)+' ملف');
+  el('f-atts').innerHTML = atts.length ? atts.map(function(a,i){
+    var isPdf=a.type==='application/pdf';
+    return '<div class="fatt" data-i="'+i+'">'+
+      (isPdf
+        ? '<div class="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3.5h7l5 5v12H6z" stroke-linejoin="round"/><path d="M13 3.5v5h5" stroke-linejoin="round"/><path d="M9 13h6M9 16.5h4" stroke-linecap="round"/></svg>PDF</div>'
+        : '<img src="'+a.data+'" alt="">')+
+      '<button class="del" data-del="'+i+'" aria-label="حذف">×</button>'+
+      '<span class="nm">'+a.name+'</span></div>';
+  }).join('') : '<div class="fatt-empty">مفيش مرفقات لسه — ارفع أشعة أو تحاليل أو روشتة</div>';
+}
 function phoneOf(id){ var b=byId(id); return b? b.phone : (id&&id.indexOf('٠')===0? id : null); }
 function renderFile(id){
   var phone = (id&&byId(id)) ? byId(id).phone : id;
@@ -1707,6 +1792,12 @@ function renderFile(id){
     return '<div class="fhist-row"><div class="dt">'+h.date+'</div><div class="ty">'+h.type+'</div>'+
       '<div class="dr">'+h.doctor+'</div><div class="dg">'+h.diag+'</div></div>';
   }).join('') || '<div class="missed-empty">أول زيارة للمريض</div>';
+
+  var pi=patientRec(phone);
+  var pa=el('pi-age'), ph=el('pi-history'), pl=el('pi-allergy'), pn=el('pi-notes');
+  if(pa){ pa.value=pi.age||''; ph.value=pi.history||''; pl.value=pi.allergy||''; pn.value=pi.notes||''; }
+  if(pa && pi.age) txt('f-age', ar(pi.age)+' سنة');
+  renderAtts(phone);
 
   var n=state.notes[phone];
   txt('f-note-hint', n&&n.at? 'آخر حفظ '+new Date(n.at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}) : 'لسه متحفظتش');
@@ -1885,6 +1976,60 @@ function wire(){
     location.hash='#file/'+r.getAttribute('data-file');
   });
   var fp=el('f-print'); if(fp) fp.addEventListener('click',function(){ window.print(); });
+  var fi=el('f-file');
+  if(fi) fi.addEventListener('change',function(){
+    var phone=(fileId&&byId(fileId))?byId(fileId).phone:fileId;
+    var files=[].slice.call(fi.files||[]);
+    if(!files.length) return;
+    var pending=files.length;
+    files.forEach(function(f){
+      function done(){
+        pending--;
+        if(pending<=0){ persist(); renderAtts(phone); toast('اتضافت المرفقات'); fi.value=''; }
+      }
+      if(f.size>2*1024*1024){ toast(f.name+': أكبر من ٢ ميجا — ارفع نسخة أصغر'); return done(); }
+      if(/^image\//.test(f.type)){
+        compressImage(f,function(data){
+          if(!data){ toast(f.name+': الصورة مش مقروءة'); return done(); }
+          attsOf(phone).push({id:'a'+Date.now()+Math.random().toString(36).slice(2,5),name:f.name,type:'image/jpeg',size:data.length,data:data,at:Date.now()});
+          done();
+        });
+      } else if(f.type==='application/pdf'){
+        var fr=new FileReader();
+        fr.onload=function(){ attsOf(phone).push({id:'a'+Date.now()+Math.random().toString(36).slice(2,5),name:f.name,type:'application/pdf',size:f.size,data:fr.result,at:Date.now()}); done(); };
+        fr.onerror=function(){ toast(f.name+': الملف مش مقروء'); done(); };
+        fr.readAsDataURL(f);
+      } else { toast(f.name+': النوع ده مش مدعوم — صور أو PDF بس'); done(); }
+    });
+  });
+  var fa=el('f-atts');
+  if(fa) fa.addEventListener('click',function(e){
+    var phone=(fileId&&byId(fileId))?byId(fileId).phone:fileId;
+    var del=e.target.closest('[data-del]');
+    if(del){
+      var i=parseInt(del.getAttribute('data-del'),10);
+      var atts=attsOf(phone);
+      var nm=atts[i]?atts[i].name:'';
+      atts.splice(i,1); persist(); renderAtts(phone); toast('اتحذف '+nm);
+      return;
+    }
+    var box=e.target.closest('.fatt'); if(!box) return;
+    var k=parseInt(box.getAttribute('data-i'),10);
+    var a=attsOf(phone)[k]; if(!a) return;
+    try{
+      var url=URL.createObjectURL(dataUrlToBlob(a.data));
+      window.open(url,'_blank');
+      setTimeout(function(){ URL.revokeObjectURL(url); },60000);
+    }catch(err){ toast('مش قادر يفتح الملف'); }
+  });
+  var ps=el('pi-save');
+  if(ps) ps.addEventListener('click',function(){
+    var phone=(fileId&&byId(fileId))?byId(fileId).phone:fileId;
+    var rec=patientRec(phone);
+    rec.age=digits(el('pi-age').value); rec.history=el('pi-history').value;
+    rec.allergy=el('pi-allergy').value; rec.notes=el('pi-notes').value;
+    persist(); renderFile(fileId); toast('اتحفظت بيانات المريض');
+  });
   var fs=el('f-save');
   if(fs) fs.addEventListener('click',function(){
     var phone=(fileId&&byId(fileId))?byId(fileId).phone:fileId;
