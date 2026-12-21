@@ -722,6 +722,16 @@ a{color:inherit;text-decoration:none}
   #v-patient .day span{font-size:13px}
 }
 
+/* ---------- modals fit small phones ---------- */
+@media (max-width:560px){
+  .modal-card{width:calc(100vw - 26px);max-height:88vh;overflow:auto}
+  .modal-card.wide{width:calc(100vw - 26px)}
+  .prow{gap:8px}
+  .prow input.wide-in{max-width:none;min-width:0}
+  .prow select.dt-sel{max-width:none;min-width:0;flex:1}
+  .prow .times{flex:1;min-width:0}
+}
+
 </style>
 </head>
 <body>
