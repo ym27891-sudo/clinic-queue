@@ -909,6 +909,36 @@ a{color:inherit;text-decoration:none}
   .set-card .doc-row .di b{white-space:normal}
 }
 
+/* shift line inside datebar (no underline/strike) */
+.sub #d-shift{text-decoration:none;display:inline-flex;align-items:center;gap:5px;border:0;font-size:11px;color:#7d8a85}
+.sub #d-shift i{width:6px;height:6px;border-radius:50%;background:#2f9e6f;display:block}
+
+/* date badge clickable + calendar popover */
+.datebar{position:relative}
+.datebadge{cursor:pointer;user-select:none;transition:background .15s}
+.datebadge:hover{background:#fffdf7;border-color:#ddd6c6}
+.datebadge:focus-visible{outline:2px solid #cfe0db;outline-offset:2px}
+.calpop{position:absolute;top:100%;right:0;margin-top:7px;z-index:70;background:#fff;border:1px solid var(--line);
+  border-radius:15px;box-shadow:0 22px 44px -20px rgba(10,40,36,.4);padding:10px;width:272px}
+.calpop[hidden]{display:none}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.cal-head b{font-size:12.5px;font-weight:700}
+.cal-nav{width:25px;height:25px;border:0;background:#f1eee4;border-radius:8px;cursor:pointer;color:var(--brand);
+  font-family:inherit;font-size:14px;line-height:1;display:grid;place-items:center;padding:0}
+.cal-nav:hover{background:#e7e2d3}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-wd{font-size:9px;color:#a3afaa;text-align:center;padding:1px 0 3px}
+.cal-pad{height:30px}
+.cal-d{height:30px;border:1px solid transparent;background:#fbfaf6;border-radius:8px;font-family:inherit;font-size:11.5px;
+  color:var(--ink);cursor:pointer;position:relative;padding:0}
+.cal-d:hover{background:#f1eee4}
+.cal-d.closed{color:#c6c0b2;background:#faf8f3}
+.cal-d.today{border-color:#cfe0db;font-weight:700}
+.cal-d.sel{background:var(--brand);color:#fff;font-weight:700}
+.cal-d .dot{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:3px;height:3px;border-radius:50%;
+  background:currentColor;opacity:.5;display:block}
+@media(max-width:520px){.calpop{width:calc(100vw - 46px);right:auto;left:0}}
+
 </style>
 </head>
 <body>
@@ -1144,14 +1174,22 @@ a{color:inherit;text-decoration:none}
       <div>
         <h1 id="d-h1">حجوزات اليوم</h1>
         <div class="datebar">
-          <div class="datebadge">
+          <div class="datebadge" id="d-datebadge" role="button" tabindex="0" aria-label="اختار اليوم">
             <button class="db-arrow" id="d-dayprev" aria-label="اليوم اللي فات">›</button>
             <b id="d-date">الاثنين ٢١ ديسمبر ٢٠٢٦</b>
             <button class="db-arrow" id="d-daynext" aria-label="اليوم اللي بعده">‹</button>
           </div>
           <button class="db-today" id="d-daytoday">النهاردة</button>
-          <s id="d-shift"><i></i> الفترة المسائية شغالة</s>
+          <div class="calpop" id="d-cal" hidden>
+            <div class="cal-head">
+              <button class="cal-nav" id="cal-prev" aria-label="الشهر اللي فات">›</button>
+              <b id="cal-month">ديسمبر ٢٠٢٦</b>
+              <button class="cal-nav" id="cal-next" aria-label="الشهر اللي جاي">‹</button>
+            </div>
+            <div class="cal-grid" id="cal-grid"></div>
+          </div>
         </div>
+        <div class="sub"><span id="d-shift"><i></i> الفترة المسائية شغالة</span></div>
       </div>
       <div class="top-actions">
         <div class="search">
@@ -1817,8 +1855,36 @@ function dateText(iso){
     return new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(d).replace(/،/g,'');
   }catch(e){ return state.date||''; }
 }
+var calMonth=null;
 function deskDate(){ return viewDate||state.date; }
-function setViewDate(iso){ viewDate=iso; renderDesk(); }
+function renderCal(){
+  var base=new Date(((calMonth||deskDate())).slice(0,7)+'-01T12:00:00');
+  var y=base.getFullYear(), m=base.getMonth();
+  var mm=el('cal-month');
+  if(mm){ try{ mm.textContent=new Intl.DateTimeFormat('ar-EG',{month:'long',year:'numeric'}).format(base); }catch(e){ mm.textContent=calMonth; } }
+  var g=el('cal-grid'); if(!g) return;
+  var startDow=new Date(y,m,1,12).getDay(), days=new Date(y,m+1,0).getDate();
+  var html='';
+  ['أحد','اثن','ثلا','أرب','خمي','جمع','سبت'].forEach(function(d){ html+='<span class="cal-wd">'+d+'</span>'; });
+  for(var i=0;i<startDow;i++) html+='<span class="cal-pad"></span>';
+  for(var d=1;d<=days;d++){
+    var iso=isoOf(new Date(y,m,d,12));
+    var cls='cal-d';
+    if(iso===state.date) cls+=' today';
+    if(iso===deskDate()) cls+=' sel';
+    if(isClosed(iso)) cls+=' closed';
+    var cnt=countOn(iso);
+    html+='<button class="'+cls+'" data-cal="'+iso+'">'+ar(d)+(cnt?'<i class="dot"></i>':'')+'</button>';
+  }
+  g.innerHTML=html;
+}
+function toggleCal(show){
+  var c=el('d-cal'); if(!c) return;
+  var on=(show===undefined)? c.hasAttribute('hidden') : show;
+  if(on){ calMonth=deskDate(); renderCal(); c.removeAttribute('hidden'); }
+  else c.setAttribute('hidden','');
+}
+function setViewDate(iso){ viewDate=iso; renderDesk(); var c=el('d-cal'); if(c&&!c.hasAttribute('hidden')) renderCal(); }
 function isoOf(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
 function addDays(iso,n){ var d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return isoOf(d); }
 function dayLabel(iso){
@@ -2140,7 +2206,7 @@ function renderDesk(){
   txt('d-hours',fmtTime(state.shift.start)+' – '+fmtTime(state.shift.end));
   txt('d-hours-note','الجمعة إجازة · الحجز أونلاين '+(state.online?'مفتوح':'مقفول'));
   var sw=el('d-online'); if(sw){ sw.className='sw'+(state.online?'':' off'); sw.setAttribute('aria-checked',state.online?'true':'false'); }
-  txt('d-shift', state.online? 'الفترة المسائية شغالة' : 'الحجز أونلاين مقفول');
+  var shl=el('d-shift'); if(shl) shl.innerHTML='<i></i> '+(state.online? 'الفترة المسائية شغالة' : 'الحجز أونلاين مقفول');
 }
 
 /* ================= patient render ================= */
@@ -2705,7 +2771,7 @@ function wire(){
     var html='';
     for(var m=0;m<24*60;m+=30){
       var h=Math.floor(m/60), mi=m%60;
-      html+='<option value="'+minsToHM(m)+'">'+ar(h)+':'+ar(mi<10?'0'+mi:mi)+'</option>';
+      html+='<option value="'+minsToHM(m)+'">'+fmtTime(m)+'</option>';
     }
     ['s-from','s-to'].forEach(function(id){ var s2=el(id); if(s2) s2.innerHTML=html; });
   }
@@ -2798,10 +2864,16 @@ function wire(){
       if((state.clinics||[]).length<=1){ toast('لازم عيادة واحدة على الأقل'); return; }
       var hasBookings=state.bookings.some(function(b){ return b.clinic===id; });
       if(hasBookings){ toast('مش هينفع نحذف '+c.name+' وفيه حجوزات مسجلة عليها'); return; }
+      var wasActive=(state.clinicId===id);
       state.clinics=state.clinics.filter(function(x){ return x.id!==id; });
       state.doctors=(state.doctors||[]).filter(function(d){ return d.clinic!==id; });
-      if(state.clinicId===id) switchClinic(state.clinics[0].id);
-      persist(); renderClinics(); renderAll(); toast('اتحذفت '+c.name);
+      if(wasActive){
+        var nx=state.clinics[0];
+        state.clinicId=nx.id; state.clinic=nx.name; state.shift=nx.shift; state.prices=nx.prices;
+        state.cap=nx.cap; state.closed=nx.closed||[]; state.online=nx.online!==false;
+        state.calledId=null; state.deskDoc=null; state.deskScope='all';
+      }
+      persist(); renderClinics(); renderDocs(); renderAll(); toast('اتحذفت '+c.name);
     }
   });
 
@@ -2809,7 +2881,7 @@ function wire(){
   var editingDoc=null;
   function fillDocTimes(){
     var html='';
-    for(var m=0;m<24*60;m+=30){ var h=Math.floor(m/60), mi=m%60; html+='<option value="'+minsToHM(m)+'">'+ar(h)+':'+ar(mi<10?'0'+mi:mi)+'</option>'; }
+    for(var m=0;m<24*60;m+=30){ html+='<option value="'+minsToHM(m)+'">'+fmtTime(m)+'</option>'; }
     el('dm-from').innerHTML=html; el('dm-to').innerHTML=html;
   }
   function renderDays(sel){
@@ -2876,12 +2948,17 @@ function wire(){
       var others=doctors().filter(function(x){ return x.id!==id; }), moved=0;
       state.bookings.forEach(function(b){ if(b.doctor===id){ b.doctor=others[0].id; moved++; } });
       state.doctors=others;
-      persist(); renderDocs(); renderAll();
+      persist(); renderClinics(); renderDocs(); renderAll();
       toast('اتحذف '+d.name+(moved? ' · اتنقل '+ar(moved)+' حجز لـ'+others[0].name : ''));
     }
   });
   var sb=el('d-settings-btn'); if(sb) sb.addEventListener('click',function(){ renderClinics(); renderDocs(); openModal(true); });
   var hbtn=el('d-hours-btn'); if(hbtn) hbtn.addEventListener('click',function(){ openHours(true); });
+  var ddb=el('d-datebadge'); if(ddb){ ddb.addEventListener('click',function(e){ e.stopPropagation(); toggleCal(); }); ddb.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggleCal(); } }); }
+  var calg=el('cal-grid'); if(calg) calg.addEventListener('click',function(e){ var b=e.target.closest('[data-cal]'); if(!b) return; setViewDate(b.getAttribute('data-cal')); toggleCal(false); });
+  var cpv=el('cal-prev'); if(cpv) cpv.addEventListener('click',function(e){ e.stopPropagation(); var b=new Date((calMonth||deskDate()).slice(0,7)+'-01T12:00:00'); b.setMonth(b.getMonth()-1); calMonth=isoOf(new Date(b.getFullYear(),b.getMonth(),1,12)); renderCal(); });
+  var cnx=el('cal-next'); if(cnx) cnx.addEventListener('click',function(e){ e.stopPropagation(); var b=new Date((calMonth||deskDate()).slice(0,7)+'-01T12:00:00'); b.setMonth(b.getMonth()+1); calMonth=isoOf(new Date(b.getFullYear(),b.getMonth(),1,12)); renderCal(); });
+  document.addEventListener('click',function(e){ var c=el('d-cal'); if(!c||c.hasAttribute('hidden')) return; if(e.target.closest('#d-cal')||e.target.closest('#d-datebadge')) return; toggleCal(false); });
   var dpv=el('d-dayprev'); if(dpv) dpv.addEventListener('click',function(){ setViewDate(addDays(deskDate(),-1)); });
   var dnx=el('d-daynext'); if(dnx) dnx.addEventListener('click',function(){ setViewDate(addDays(deskDate(),1)); });
   var dtv=el('d-daytoday'); if(dtv) dtv.addEventListener('click',function(){ setViewDate(state.date); });
