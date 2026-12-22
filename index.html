@@ -1882,6 +1882,7 @@ function load(){
 function persist(){
   try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){}
   if(chan){ try{ chan.postMessage({from:INSTANCE}); }catch(e){} }
+  try{ syncPush(); }catch(e){}
 }
 function refresh(){
   var raw=null; try{ raw=localStorage.getItem(KEY); }catch(e){}
@@ -1889,7 +1890,100 @@ function refresh(){
   try{ var s2=JSON.parse(raw); if(s2 && s2.v===1){ state=s2; renderAll(); } }catch(e){}
 }
 
-/* ================= time ================= */
+/* ===== shared queue: every screen reads one source, not a saved copy ===== */
+/* SYNC_URL is a tiny JSON endpoint (PUT to write, GET to read). Empty means the
+   app runs on its own copy exactly as before. No SDK, no key in the page. */
+var SYNC_URL='https://clinicq-sync.ym27891.workers.dev';            /* e.g. 'https://clinicq-sync.<account>.workers.dev' */
+var SYNC_EVERY=1500;        /* poll cadence, ms */
+var SYNC_ROOM=(function(){
+  var m=null;
+  try{ m=(location.search.match(/[?&]room=([A-Za-z0-9_-]{1,32})/)||[])[1]; }catch(e){}
+  if(m){ try{ sessionStorage.setItem('clinicq_room',m); }catch(e){} return m; }
+  try{ return sessionStorage.getItem('clinicq_room')||'demo'; }catch(e){ return 'demo'; }
+})();
+var SYNC_ID='c'+Math.random().toString(36).slice(2,9);
+var SYNC={on:false, lastT:0, applying:false, timer:null, poll:null, okAt:0, fails:0, warned:false, busy:false};
+function syncPath(){ return SYNC_URL.replace(/\/+$/,'')+'/q/'+SYNC_ROOM; }
+function syncWarn(){
+  if(SYNC.warned) return; SYNC.warned=true;
+  try{ toast('مفيش اتصال بالسيرفر — كل شاشة شغالة على نسختها المحلية لحد ما يرجع'); }catch(e){}
+}
+function syncAlive(){ SYNC.okAt=Date.now(); SYNC.fails=0; }
+/* merge keeps a booking made on another device instead of overwriting the day */
+function syncMerge(remote, rt){
+  if(!remote || !remote.bookings || !remote.clinics) return false;
+  var newer = rt>SYNC.lastT;
+  if(remote.date!==state.date || remote.clinicId!==state.clinicId){
+    state=remote;
+  } else {
+    var map={};
+    state.bookings.forEach(function(b){ map[b.id]=b; });
+    remote.bookings.forEach(function(rb){
+      var mine=map[rb.id];
+      if(!mine){ state.bookings.push(rb); return; }
+      if((rb.createdAt||0)>=(mine.createdAt||0)){ for(var k in rb){ mine[k]=rb[k]; } }
+    });
+    var ids={}; (remote.clinics||[]).forEach(function(c){ ids[c.id]=1; });
+    state.bookings=state.bookings.filter(function(b){ return !b.clinic || ids[b.clinic]; });
+    if(newer){
+      state.calledId=remote.calledId;
+      state.clinics=remote.clinics; state.doctors=remote.doctors;
+      state.clinic=remote.clinic; state.clinicId=remote.clinicId;
+      state.shift=remote.shift; state.prices=remote.prices; state.cap=remote.cap;
+      state.closed=remote.closed; state.online=remote.online; state.notes=remote.notes||state.notes;
+    }
+    var seen={}, max=0;
+    state.bookings.forEach(function(b){ if(b.num>max) max=b.num; });
+    state.bookings.forEach(function(b){ if(seen[b.num]){ b.num=++max; } else seen[b.num]=1; });
+  }
+  if(remote.myBooking && !state.myBooking) state.myBooking=remote.myBooking;
+  SYNC.lastT=Math.max(SYNC.lastT, rt||0);
+  SYNC.applying=true;
+  try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){}
+  SYNC.applying=false;
+  renderAll();
+  return true;
+}
+function syncApply(payload){
+  if(!payload || typeof payload!=='object') return;
+  if(payload.src===SYNC_ID) return;
+  if(payload.t && payload.t<=SYNC.lastT) return;
+  if(!payload.state) return;
+  syncMerge(payload.state, payload.t);
+}
+function syncPush(){
+  if(!SYNC.on || SYNC.applying) return;
+  clearTimeout(SYNC.timer);
+  SYNC.timer=setTimeout(function(){
+    if(SYNC.applying) return;
+    var body=JSON.stringify({t:Date.now(),src:SYNC_ID,state:state});
+    try{
+      fetch(syncPath(),{method:'PUT',body:body,headers:{'Content-Type':'application/json'},cache:'no-store'})
+        .then(function(r){ if(r.ok){ syncAlive(); } else { SYNC.fails++; if(SYNC.fails>=2) syncWarn(); } })
+        .catch(function(){ SYNC.fails++; if(SYNC.fails>=2) syncWarn(); });
+    }catch(e){ SYNC.fails++; if(SYNC.fails>=2) syncWarn(); }
+  },300);
+}
+function syncPull(){
+  if(!SYNC.on || SYNC.busy) return;
+  SYNC.busy=true;
+  try{
+    fetch(syncPath(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(v){
+      SYNC.busy=false; syncAlive();
+      if(v && v.state) syncApply(v);
+    }).catch(function(){ SYNC.busy=false; SYNC.fails++; if(SYNC.fails>=3) syncWarn(); });
+  }catch(e){ SYNC.busy=false; }
+}
+function syncStart(){
+  if(!SYNC_URL || !('fetch' in window)) return;
+  SYNC.on=true;
+  syncPull();
+  SYNC.poll=setInterval(syncPull,SYNC_EVERY);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) syncPull(); });
+  window.addEventListener('focus',function(){ syncPull(); });
+}
+
+/* ================= time ================= *//* ================= time ================= */
 function nowMs(){ return state.clock.base + (Date.now()-state.clock.at); }
 function nowMin(){ var d=new Date(nowMs()); return d.getHours()*60+d.getMinutes(); }
 function clockText(){ var d=new Date(nowMs()); return fmtTime(d.getHours()*60+d.getMinutes()); }
@@ -3320,7 +3414,8 @@ function wire(){
 }
 
 /* ================= boot ================= */
-window.__clinic={numWords:numWords,callLine:callLine,voiceState:voiceState};
+window.__clinic={numWords:numWords,callLine:callLine,voiceState:voiceState,
+  sync:{info:function(){ return {on:SYNC.on,url:SYNC_URL,room:SYNC_ROOM,okAt:SYNC.okAt,fails:SYNC.fails,lastT:SYNC.lastT}; },push:syncPush,pull:syncPull}};
 load();
 wire();
 if('BroadcastChannel' in window){
@@ -3328,6 +3423,7 @@ if('BroadcastChannel' in window){
 }
 window.addEventListener('storage',function(e){ if(e.key===KEY) refresh(); });
 go();
+try{ syncStart(); }catch(e){}
 
 setInterval(function(){
   var nm=nowMin();
