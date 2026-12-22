@@ -981,6 +981,16 @@ a{color:inherit;text-decoration:none}
 #v-desk .row .kc{display:block;font-style:normal;font-size:10.5px;margin-top:3px;font-weight:600}
 #v-desk .row .kc.paid{color:var(--ok)}
 #v-desk .row .kc.due{color:var(--warn)}
+#v-desk .row .kcwrap{display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap}
+#v-desk .row .kcwrap .kc{margin-top:0}
+#v-desk .row .kbtn{height:21px;padding:0 8px;border-radius:6px;border:1px solid #cfe3d8;background:#f4faf7;color:var(--ok);font-family:inherit;font-size:10px;font-weight:600;cursor:pointer}
+#v-desk .row .ktests{display:block;font-style:normal;font-size:10px;color:#8d9a95;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#km-chips{display:flex;flex-wrap:wrap;gap:5px;padding:0 0 9px}
+#km-chips button{height:26px;padding:0 9px;border-radius:8px;border:1px solid var(--line);background:#fdfcf9;font-family:inherit;font-size:11px;color:var(--ink2);cursor:pointer}
+#km-thumb{width:100%;max-height:112px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block;margin:6px 0}
+#km-thumb[hidden]{display:none}
+#rv-img{width:100%;max-height:66vh;object-fit:contain;background:#f4f1ea;border-radius:12px;display:block}
+.modal-card.kwide{width:440px;max-width:calc(100vw - 26px);max-height:90vh;overflow:auto}
 #v-desk .missed-rows{max-height:none}
 #v-desk .missed-row{height:auto;min-height:56px;font-size:13px}
 #v-desk .missed-row .d{width:30px;height:30px;font-size:12.5px}
@@ -1535,19 +1545,42 @@ a{color:inherit;text-decoration:none}
       </div>
     </div>
   </div>
+  <div class="modal" id="d-rview" hidden>
+    <div class="modal-card kwide">
+      <div class="modal-head">
+        <div>
+          <h3>تقرير الاستشارة</h3>
+          <p id="rv-who"></p>
+        </div>
+        <button class="modal-x" id="rv-x" aria-label="إغلاق">×</button>
+      </div>
+      <div class="modal-body"><img id="rv-img" alt="تقرير"></div>
+      <div class="modal-foot"><button class="btn ghost" id="rv-close">إغلاق</button></div>
+    </div>
+  </div>
   <div class="modal" id="d-kmodal" hidden>
     <div class="modal-card">
       <div class="modal-head">
         <div>
           <h3 id="km-title">الاستشارة</h3>
-          <p>الريسبشن بيحدد ميعاد الاستشارة وهل مدفوعة ولا لسه.</p>
+          <p>الريسبشن بيحدد ميعاد الاستشارة، مدفوعة ولا لسه، الفحوصات، وميعاد الحجز الجديد.</p>
         </div>
         <button class="modal-x" id="d-kmodal-x" aria-label="إغلاق">×</button>
       </div>
       <div class="modal-body">
+        <p class="set-note" id="km-who" style="margin:4px 0 2px"></p>
         <label class="prow"><span>ميعاد الاستشارة</span><select id="km-time" class="t-sel"></select></label>
         <div class="prow"><span>مدفوعة؟</span><span class="sw" id="km-paid" role="switch" aria-checked="false" tabindex="0"></span><em id="km-paid-txt" style="margin-right:8px">لسه متدفعتش</em></div>
-        <p class="set-note" id="km-who"></p>
+        <label class="prow"><span>الفحوصات المطلوبة</span><input id="km-tests" class="wide-in" placeholder="مثال: تحاليل دم وأشعة"></label>
+        <div id="km-chips"><button type="button" data-chip="تحاليل">تحاليل</button><button type="button" data-chip="أشعة">أشعة</button><button type="button" data-chip="سونار">سونار</button><button type="button" data-chip="رسم قلب">رسم قلب</button><button type="button" data-chip="تحليل سكر">تحليل سكر</button></div>
+        <label class="prow"><span>ميعاد الحجز الجديد</span><select id="km-book" class="t-sel"></select></label>
+        <div class="prow"><span>تقرير مصوّر</span><input type="file" id="km-file" accept="image/*" capture="environment" hidden><button type="button" class="btn ghost" id="km-pick">صوّر أو اختار صورة</button></div>
+        <img id="km-thumb" hidden alt="">
+        <div style="display:flex;gap:8px;padding:0 0 8px">
+          <button type="button" class="btn ghost" id="km-rep-del" hidden>شيل الصورة</button>
+          <button type="button" class="btn ghost" id="km-rep-open" hidden>افتح التقرير</button>
+        </div>
+        <p class="set-note" id="km-note" style="font-weight:400;color:var(--muted)"></p>
       </div>
       <div class="modal-foot">
         <button class="btn ghost" id="d-kmodal-cancel">إلغاء</button>
@@ -1811,6 +1844,8 @@ function fmtShort(m){ var h=Math.floor(m/60), mi=m%60; return ar(h12(h))+':'+ar(
 function el(id){ return document.getElementById(id); }
 function txt(id,v){ var e=el(id); if(e) e.textContent=v; }
 function initials(n){ return (n||'').trim().charAt(0); }
+function escHTML(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function imgURL(key){ return SYNC_URL.replace(/\/+$/,'')+'/img/'+key; }
 function unar(s){ return String(s).replace(/[٠-٩]/g,function(d){ return String(ARD.indexOf(d)); }); }
 function digits(s){ return unar(s).replace(/[^0-9]/g,''); }
 
@@ -2312,6 +2347,7 @@ function chipOf(b){
     case 'cancelled': return ['neutral','ملغي'];
     case 'missed': return ['bad','فات دوره'];
     case 'noshow': return ['neutral','مجاش'];
+    case 'consult': return ['info','استشارة محجوزة'];
   }
   return ['neutral','—'];
 }
@@ -2324,6 +2360,7 @@ function actsOf(b){
     case 'called': return [['finish','تم','ok'],['consult','الاستشارة',''],['later','تأخير','']];
     case 'done': return [['file','ملف',''],['consult','الاستشارة','']];
     case 'cancelled': return [['restore','إرجاع','']];
+    case 'consult': return [['arrive','حضور','ok'],['cancel','إلغاء','']];
   }
   return [];
 }
@@ -2335,7 +2372,8 @@ function rowHTML(b){
     '<div class="d num">'+ar(b.num)+'</div>'+
     '<div class="pat"><div class="av">'+initials(b.name)+'</div><div class="nm"><div class="line"><b>'+b.name+'</b>'+(b.urgent?'<span class="urgent">مستعجل</span>':'')+'</div><span>'+b.phone+'</span></div></div>'+
     '<div class="type">'+b.type+'<em class="dn">'+docFirst(b.doctor)+'</em>'+
-      (b.consult? '<em class="kc '+(b.consult.paid?'paid':'due')+'">استشارة '+fmtTime(b.consult.at)+(b.consult.paid?' · مدفوعة':' · لسه متدفعتش')+'</em>' : '')+
+      (b.consult? '<div class="kcwrap"><em class="kc '+(b.consult.paid?'paid':'due')+'">استشارة '+fmtTime(b.consult.at)+'</em>'+(b.consult.report?'<button class="kbtn" data-act="report" data-id="'+b.id+'">تقرير</button>':'')+'</div>'+
+        '<em class="ktests">'+(b.consult.paid?'مدفوعة':'لسه متدفعتش')+(b.consult.tests?' · '+escHTML(b.consult.tests):'')+'</em>' : '')+
     '</div>'+
     '<div class="time num">'+fmtTime(b.slot)+'</div>'+
     '<div><span class="chip '+ch[0]+'"><i></i>'+ch[1]+'</span></div>'+
@@ -2348,7 +2386,7 @@ function filtered(iso){
   if(q){
     list=list.filter(function(b){ return b.name.indexOf(q)>=0 || (digits(q) && digits(b.phone).indexOf(digits(q))>=0); });
   }
-  if(filter==='waiting') list=list.filter(function(b){ return b.status==='waiting'||b.status==='booked'||b.status==='present'; });
+  if(filter==='waiting') list=list.filter(function(b){ return b.status==='waiting'||b.status==='booked'||b.status==='present'||b.status==='consult'; });
   else if(filter==='present') list=list.filter(function(b){ return b.status==='present'||b.status==='in'||b.status==='called'||b.status==='done'; });
   else if(filter==='cancelled') list=list.filter(function(b){ return b.status==='cancelled'; });
   return list;
@@ -2971,6 +3009,7 @@ function wire(){
     var id=b.getAttribute('data-id'), act=b.getAttribute('data-act');
     var bk=byId(id); if(!bk) return;
     if(act==='consult'){ openConsult(id); return; }
+    if(act==='report'){ openReport(id); return; }
     if(act==='confirm'){ setStatus(id,'waiting'); toast('تم تأكيد حجز '+bk.name); }
     else if(act==='arrive'){ setStatus(id,'present'); toast(bk.name+' وصل العيادة'); }
     else if(act==='enter'){ bk.status='in'; persist(); renderAll(); toast(bk.name+' دخل العيادة'); }
@@ -3177,47 +3216,177 @@ function wire(){
     }
   });
 
-  /* ---- consultation: reception sets the time and whether it is paid ---- */
-  var editingConsult=null, consultPaid=false;
+  /* ---- consultation: time, payment, tests, photo report, and the follow-up booking ---- */
+  var editingConsult=null, consultPaid=false, consultReport=null, consultUploading=false;
   function fillConsultTimes(){
-    var sel=el('km-time'); if(!sel) return;
     var html='';
     for(var m=0;m<24*60;m+=30){ html+='<option value="'+m+'">'+fmtTime(m)+'</option>'; }
-    sel.innerHTML=html;
+    ['km-time','km-book'].forEach(function(id){ var sel=el(id); if(sel) sel.innerHTML=html; });
+  }
+  function ensureTime(sel, at){
+    if(!sel) return;
+    var has=false;
+    for(var i=0;i<sel.options.length;i++){ if(sel.options[i].value===String(at)){ has=true; break; } }
+    if(!has){ var op=document.createElement('option'); op.value=at; op.textContent=fmtTime(at); sel.appendChild(op); }
+    sel.value=at;
   }
   function paintPaid(){
     var sw=el('km-paid'); if(sw){ sw.className='sw'+(consultPaid?'':' off'); sw.setAttribute('aria-checked',consultPaid?'true':'false'); }
     txt('km-paid-txt', consultPaid? 'مدفوعة':'لسه متدفعتش');
   }
+  function paintReport(){
+    var th=el('km-thumb'), del=el('km-rep-del'), op=el('km-rep-open');
+    if(th){
+      if(consultReport){ th.src=imgURL(consultReport.key); th.hidden=false; }
+      else { th.removeAttribute('src'); th.hidden=true; }
+    }
+    if(del) del.hidden=!consultReport;
+    if(op) op.hidden=!consultReport;
+  }
+  function consultNote(msg){ txt('km-note', msg||''); }
   function openConsult(id){
     var b=byId(id); if(!b) return;
     editingConsult=id;
     fillConsultTimes();
     consultPaid = !!(b.consult && b.consult.paid);
+    consultReport = (b.consult && b.consult.report) || null;
     var at=(b.consult && b.consult.at!=null)? b.consult.at : b.slot;
-    var sel=el('km-time');
-    var has=false;
-    for(var i=0;i<sel.options.length;i++){ if(sel.options[i].value===String(at)){ has=true; break; } }
-    if(!has){ var op=document.createElement('option'); op.value=at; op.textContent=fmtTime(at); sel.appendChild(op); }
-    sel.value=at;
+    ensureTime(el('km-time'), at);
+    ensureTime(el('km-book'), (b.consult && b.consult.bookAt!=null)? b.consult.bookAt : at);
+    if(el('km-tests')) el('km-tests').value=(b.consult && b.consult.tests) || '';
+    if(el('km-file')) el('km-file').value='';
+    consultNote('');
     txt('km-who', b.name+' · '+b.type+' · '+docName(b.doctor));
-    paintPaid();
+    paintPaid(); paintReport();
     var m=el('d-kmodal'); if(m) m.hidden=false;
   }
   function closeConsult(){ var m=el('d-kmodal'); if(m) m.hidden=true; editingConsult=null; }
+  function openReport(id){
+    var b=byId(id); if(!b || !b.consult || !b.consult.report) return;
+    var m=el('d-rview'); if(!m) return;
+    var im=el('rv-img'); if(im) im.src=imgURL(b.consult.report.key);
+    txt('rv-who', b.name+' · استشارة '+fmtTime(b.consult.at));
+    m.hidden=false;
+  }
+  function shrinkImage(file, cb){
+    var rd=new FileReader();
+    rd.onload=function(){
+      var im=new Image();
+      im.onload=function(){
+        var MAX=1200, w=im.width||1, h=im.height||1;
+        if(w>h && w>MAX){ h=Math.round(h*MAX/w); w=MAX; }
+        else if(h>=w && h>MAX){ w=Math.round(w*MAX/h); h=MAX; }
+        var c=document.createElement('canvas'); c.width=w; c.height=h;
+        var ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h); ctx.drawImage(im,0,0,w,h);
+        var out=null; try{ out=c.toDataURL('image/jpeg',0.72); }catch(e){ out=null; }
+        cb(out);
+      };
+      im.onerror=function(){ cb(null); };
+      im.src=rd.result;
+    };
+    rd.onerror=function(){ cb(null); };
+    rd.readAsDataURL(file);
+  }
+  function uploadReport(key, dataURL, cb){
+    var body=String(dataURL).replace(/^data:[^,]*,/,'');
+    fetch(SYNC_URL.replace(/\/+$/,'')+'/img/'+key,{method:'PUT',body:body,headers:{'Content-Type':'text/plain'},cache:'no-store'})
+      .then(function(r){ cb(!!r.ok); }).catch(function(){ cb(false); });
+  }
+  /* the follow-up booking: reception picks its time; a busy slot moves to the nearest free one */
+  function slotTaken(b, slot){
+    return state.bookings.some(function(x){
+      return x.id!==(b.consult&&b.consult.bookId) && x.slot===slot && x.status!=='cancelled'
+        && (x.date||state.date)===(b.date||state.date) && x.doctor===b.doctor;
+    });
+  }
+  function nearestFree(b, slot){
+    var d=doctorOf(b.doctor)||{start:state.shift.start,end:state.shift.end};
+    var step=state.shift.step||20, k, t;
+    for(k=0;k<240;k++){ t=slot+k*step; if(t>=d.end) break; if(!slotTaken(b,t)) return t; }
+    for(k=1;k<240;k++){ t=slot-k*step; if(t<d.start) break; if(!slotTaken(b,t)) return t; }
+    return null;
+  }
+  function makeConsultBooking(b, want){
+    var slot = slotTaken(b,want) ? nearestFree(b,want) : want;
+    if(slot===null) return {ok:false};
+    var ex = b.consult.bookId ? byId(b.consult.bookId) : null;
+    if(ex){
+      ex.slot=slot; ex.order=slot; ex.name=b.name; ex.phone=b.phone;
+      ex.doctor=b.doctor; ex.clinic=b.clinic; ex.date=b.date||state.date;
+    } else {
+      var nb={id:'k'+Date.now()+Math.random().toString(36).slice(2,5), num:nextNum(), name:b.name, phone:b.phone,
+        type:'استشارة', slot:slot, date:b.date||state.date, status:'consult', urgent:false, order:slot,
+        createdAt:Date.now(), doctor:b.doctor, clinic:state.clinicId, consultOf:b.id};
+      state.bookings.push(nb); b.consult.bookId=nb.id;
+    }
+    return {ok:true, slot:slot, moved:(slot!==want)};
+  }
   if(el('km-paid')){
     el('km-paid').addEventListener('click',function(){ consultPaid=!consultPaid; paintPaid(); });
     el('km-paid').addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); consultPaid=!consultPaid; paintPaid(); } });
   }
+  var chips=el('km-chips');
+  if(chips) chips.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-chip]'); if(!b) return;
+    var inp=el('km-tests'); if(!inp) return;
+    var v=(inp.value||'').trim();
+    inp.value = v? (v+'، '+b.getAttribute('data-chip')) : b.getAttribute('data-chip');
+    inp.focus();
+  });
+  if(el('km-pick')) el('km-pick').addEventListener('click',function(){ var f=el('km-file'); if(f) f.click(); });
+  if(el('km-file')) el('km-file').addEventListener('change',function(){
+    var f=this.files && this.files[0]; if(!f) return;
+    consultNote('بنضغط الصورة…');
+    shrinkImage(f,function(dataURL){
+      if(!dataURL){ consultNote('الصورة مش مقروءة — جرب صورة تانية'); return; }
+      consultReport={pending:true, dataURL:dataURL, key:null};
+      paintReport();
+      var th=el('km-thumb'); if(th){ th.src=dataURL; th.hidden=false; }
+      var del=el('km-rep-del'); if(del) del.hidden=false;
+      var op=el('km-rep-open'); if(op) op.hidden=true;
+      consultNote('الصورة جاهزة — بتتحفظ لما تدوس حفظ الاستشارة');
+    });
+  });
+  if(el('km-rep-del')) el('km-rep-del').addEventListener('click',function(){
+    consultReport=null; var f=el('km-file'); if(f) f.value='';
+    paintReport(); consultNote('اتشالت — الحفظ هيمسح التقرير من الحجز');
+  });
+  if(el('km-rep-open')) el('km-rep-open').addEventListener('click',function(){ if(editingConsult) openReport(editingConsult); });
+  if(el('rv-x')) el('rv-x').addEventListener('click',function(){ el('d-rview').hidden=true; });
+  if(el('rv-close')) el('rv-close').addEventListener('click',function(){ el('d-rview').hidden=true; });
   if(el('d-kmodal-x')) el('d-kmodal-x').addEventListener('click',closeConsult);
   if(el('d-kmodal-cancel')) el('d-kmodal-cancel').addEventListener('click',closeConsult);
   if(el('d-kmodal-save')) el('d-kmodal-save').addEventListener('click',function(){
+    if(consultUploading) return;
     var b=byId(editingConsult); if(!b){ closeConsult(); return; }
     var at=parseInt(el('km-time').value,10); if(isNaN(at)) at=b.slot;
-    b.consult={at:at, paid:consultPaid};
-    persist(); renderAll();
-    toast('استشارة '+b.name+' · '+fmtTime(at)+(consultPaid?' · مدفوعة':' · لسه متدفعتش'));
-    closeConsult();
+    var bkAt=parseInt(el('km-book').value,10); if(isNaN(bkAt)) bkAt=at;
+    var tests=(el('km-tests')? (el('km-tests').value||'').trim() : '');
+    var prev=(b.consult||{});
+    var btn=el('d-kmodal-save');
+    function finish(){
+      b.consult={at:at, paid:consultPaid, tests:tests, report:consultReport, bookId:prev.bookId||null, bookAt:bkAt};
+      var r=makeConsultBooking(b, bkAt);
+      persist(); renderAll();
+      var msg='استشارة '+b.name+' · '+fmtTime(at)+(consultPaid?' · مدفوعة':' · لسه متدفعتش');
+      if(r.ok) msg+=' · حجز '+fmtTime(r.slot)+(r.moved?' (الميعاد كان مشغول)':'');
+      else msg+=' · مفيش ميعاد فاضي للحجز';
+      toast(msg);
+      closeConsult();
+    }
+    if(consultReport && consultReport.pending && consultReport.dataURL){
+      consultUploading=true; if(btn) btn.disabled=true;
+      consultNote('بنرفع الصورة…');
+      var key=SYNC_ROOM+'/'+b.id+'-'+Date.now();
+      uploadReport(key, consultReport.dataURL, function(ok){
+        consultUploading=false; if(btn) btn.disabled=false;
+        if(!ok){ consultNote('الرفع فشل — التقرير مش اتحفظ. جرب تاني.'); return; }
+        consultReport={key:key, at:Date.now()};
+        finish();
+      });
+      return;
+    }
+    finish();
   });
 
   /* ---- doctors (settings) ---- */
