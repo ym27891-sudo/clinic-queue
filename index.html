@@ -939,6 +939,25 @@ a{color:inherit;text-decoration:none}
   background:currentColor;opacity:.5;display:block}
 @media(max-width:520px){.calpop{width:calc(100vw - 46px);right:auto;left:0}}
 
+/* ---------- clinics side by side ---------- */
+.set-card.full{grid-column:1/-1}
+.cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:9px}
+.cl-card{background:#fbfaf6;border:1px solid var(--line);border-radius:13px;padding:10px 11px;display:flex;flex-direction:column;gap:6px}
+.cl-card.cur{border-color:#cfe0db;background:#f4f8f6;box-shadow:inset 0 0 0 1px #e2ece8}
+.cl-top{display:flex;align-items:center;gap:7px}
+.cl-top .dm{width:26px;height:26px;border-radius:8px;background:#eae4d6;color:#7c6537;display:grid;place-items:center;font-size:11.5px;font-weight:600;flex:none}
+.cl-top b{font-size:11.5px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-top em{font-style:normal;font-size:9px;font-weight:600;color:#2f7a5f;background:#e6f0ec;border-radius:6px;padding:2px 6px;flex:none}
+.cl-meta{font-size:9.5px;color:#98a4a0;line-height:1.6}
+.cl-days{display:flex;gap:3px;flex-wrap:wrap}
+.cl-days i{font-style:normal;font-size:8.5px;padding:2px 5px;border-radius:6px;background:#efece3;color:#b3ada0}
+.cl-days i.on{background:#e2ede9;color:#1f6a56;font-weight:600}
+.cl-daysnote{font-size:9px;color:#a3afaa}
+.cl-card .acts2{display:flex;gap:5px;margin-top:2px}
+.cl-card .acts2 button{height:23px;padding:0 8px;border-radius:7px;border:1px solid var(--line);background:#fff;font-family:inherit;font-size:9.5px;color:var(--ink2);cursor:pointer}
+.cl-card .acts2 button.del{color:var(--bad);border-color:#eddbd6}
+@media(max-width:760px){.cl-grid{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -1356,13 +1375,13 @@ a{color:inherit;text-decoration:none}
         <button class="modal-x" id="d-modal-x" aria-label="إغلاق">×</button>
       </div>
       <div class="modal-body set-grid">
-        <section class="set-card">
+        <section class="set-card full">
           <h4><i></i> العيادة</h4>
-          <label class="prow"><span>اسم العيادة</span><input id="s-clinic" class="wide-in" value="عيادة د. سلمى عبد الرحمن"></label>
-          <div class="docs-h" style="margin-top:10px"><b>العيادات</b><button class="btn ghost tiny" id="cl-add" type="button">+ عيادة</button></div>
-          <div class="doc-list" id="cl-list"></div>
+          <label class="prow"><span>اسم العيادة الحالية</span><input id="s-clinic" class="wide-in" value="عيادة د. سلمى عبد الرحمن"></label>
+          <div class="docs-h" style="margin-top:12px"><b>العيادات وأيام عملها</b><button class="btn ghost tiny" id="cl-add" type="button">+ عيادة</button></div>
+          <div class="cl-grid" id="cl-list"></div>
         </section>
-        <section class="set-card">
+        <section class="set-card full">
           <h4><i></i> الدكاترة</h4>
           <div class="doc-list" id="doc-list"></div>
           <button class="btn ghost tiny" id="doc-add" type="button" style="margin-top:8px">+ طبيب جديد</button>
@@ -1421,6 +1440,7 @@ a{color:inherit;text-decoration:none}
         <label class="prow"><span>اسم العيادة</span><input id="cm-name" class="wide-in" placeholder="عيادة د. سلمى — فرع الدقي"></label>
         <label class="prow"><span>المنطقة</span><input id="cm-area" class="wide-in" placeholder="الدقي، الجيزة"></label>
         <label class="prow"><span>التليفون</span><input id="cm-phone" class="wide-in" placeholder="٠١٠٠ ١١٢ ٢٢ ٣٣"></label>
+        <div class="prow"><span>أيام العمل</span><div class="daychips" id="cm-days"></div></div>
       </div>
       <div class="modal-foot">
         <button class="btn ghost" id="d-cmodal-cancel">إلغاء</button>
@@ -1893,6 +1913,17 @@ function dayLabel(iso){
   var dm=new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'short'}).format(d);
   return {wd:wd,dm:dm,dow:d.getDay()};
 }
+function allDays(){ return [0,1,2,3,4,5,6]; }
+function clinicDays(c){
+  if(c && c.days && c.days.length) return c.days;
+  var cl=(c&&c.closed)||[5];
+  return allDays().filter(function(d){ return cl.indexOf(d)<0; });
+}
+function daysText(days){
+  if(!days || !days.length) return 'مفيش أيام محددة';
+  if(days.length===7) return 'طول الأسبوع';
+  return days.slice().sort().map(function(d){ return DAYNAMES[d]; }).join(' · ');
+}
 function closedDays(){ return state.closed||[5]; }
 function isClosed(iso){ return closedDays().indexOf(new Date(iso+'T12:00:00').getDay())>=0; }
 function countOn(iso){ return state.bookings.filter(function(b){ return (b.date||state.date)===iso && b.status!=='cancelled' && inClinic(b); }).length; }
@@ -1910,12 +1941,13 @@ function saveActiveClinic(){
   var c=activeClinic(); if(!c) return;
   c.name=state.clinic; c.shift=state.shift; c.prices=state.prices; c.cap=state.cap;
   c.closed=state.closed; c.online=state.online;
+  if(state.closed) c.days=allDays().filter(function(d){ return state.closed.indexOf(d)<0; });
 }
 function switchClinic(id){
   saveActiveClinic();
   var c=clinicById(id); if(!c) return;
   state.clinicId=id; state.clinic=c.name; state.shift=c.shift; state.prices=c.prices;
-  state.cap=c.cap; state.closed=c.closed||[]; state.online=c.online!==false;
+  state.cap=c.cap; state.closed=allDays().filter(function(d){ return clinicDays(c).indexOf(d)<0; }); state.online=c.online!==false;
   state.calledId=null; state.deskDoc=null; state.deskScope='all';
   persist(); renderAll();
 }
@@ -2204,7 +2236,9 @@ function renderDesk(){
   var sht=el('set-hours-txt'); if(sht) sht.textContent=fmtTime(state.shift.start)+' – '+fmtTime(state.shift.end);
   var smt=el('set-meta'); if(smt) smt.textContent='أقصى '+ar(state.cap||24)+' حجز في اليوم · الحجز أونلاين '+(state.online?'مفتوح':'مقفول');
   txt('d-hours',fmtTime(state.shift.start)+' – '+fmtTime(state.shift.end));
-  txt('d-hours-note','الجمعة إجازة · الحجز أونلاين '+(state.online?'مفتوح':'مقفول'));
+  var dsx=clinicDays(activeClinic());
+  var closedNames=allDays().filter(function(d){ return dsx.indexOf(d)<0; }).map(function(d){ return DAYNAMES[d]; }).join(' · ');
+  txt('d-hours-note',(closedNames? 'إجازة: '+closedNames : 'شغالة طول الأسبوع')+' · الحجز أونلاين '+(state.online?'مفتوح':'مقفول'));
   var sw=el('d-online'); if(sw){ sw.className='sw'+(state.online?'':' off'); sw.setAttribute('aria-checked',state.online?'true':'false'); }
   var shl=el('d-shift'); if(shl) shl.innerHTML='<i></i> '+(state.online? 'الفترة المسائية شغالة' : 'الحجز أونلاين مقفول');
 }
@@ -2819,11 +2853,18 @@ function wire(){
   function renderClinics(){
     var list=el('cl-list'); if(!list) return;
     list.innerHTML=(state.clinics||[]).map(function(c){
-      var on=(c.id===state.clinicId);
-      return '<div class="doc-row"><div class="dm">'+initials(c.name.replace('عيادة ',''))+'</div>'+
-        '<div class="di"><b>'+c.name+(on?' <em style="font-style:normal;font-size:9px;color:#2f7a5f">· الحالية</em>':'')+'</b>'+
-        '<span>'+c.area+' · '+fmtTime(c.shift.start)+' – '+fmtTime(c.shift.end)+' · أقصى '+ar(c.cap)+' حجز</span></div>'+
-        '<div class="acts2"><button data-cedit="'+c.id+'">تعديل</button><button class="del" data-cdel="'+c.id+'">حذف</button></div></div>';
+      var on=(c.id===state.clinicId), ds=clinicDays(c);
+      var chips=allDays().map(function(d){
+        return '<i class="'+(ds.indexOf(d)>=0?'on':'')+'">'+DAYNAMES[d].replace('ال','')+'</i>';
+      }).join('');
+      return '<div class="cl-card'+(on?' cur':'')+'">'+
+        '<div class="cl-top"><span class="dm">'+initials(c.name.replace('عيادة ',''))+'</span>'+
+          '<b>'+c.name+'</b>'+(on?'<em>الحالية</em>':'')+'</div>'+
+        '<div class="cl-meta">'+c.area+' · '+fmtTime(c.shift.start)+' – '+fmtTime(c.shift.end)+' · أقصى '+ar(c.cap)+' حجز</div>'+
+        '<div class="cl-days">'+chips+'</div>'+
+        '<div class="cl-daysnote">'+daysText(ds)+'</div>'+
+        '<div class="acts2"><button data-cedit="'+c.id+'">تعديل</button><button class="del" data-cdel="'+c.id+'">حذف</button></div>'+
+      '</div>';
     }).join('') || '<div class="missed-empty">مفيش عيادات</div>';
   }
   function openClinic(show,id){
@@ -2835,6 +2876,7 @@ function wire(){
     el('cm-name').value=c? c.name : '';
     el('cm-area').value=c? c.area : '';
     el('cm-phone').value=c? c.phone : '';
+    renderClinicDays(c? clinicDays(c) : allDays().filter(function(d){ return d!==5; }));
   }
   var ca=el('cl-add'); if(ca) ca.addEventListener('click',function(){ openClinic(true,null); });
   var cx=el('d-cmodal-x'); if(cx) cx.addEventListener('click',function(){ openClinic(false); });
@@ -2843,15 +2885,19 @@ function wire(){
   if(csv) csv.addEventListener('click',function(){
     var nm=(el('cm-name').value||'').trim(); if(!nm){ toast('اكتب اسم العيادة'); return; }
     var ar2=(el('cm-area').value||'').trim(), ph=(el('cm-phone').value||'').trim();
+    var dys=[].slice.call(document.querySelectorAll('#cm-days button.on')).map(function(b){ return parseInt(b.getAttribute('data-cday'),10); }).sort();
+    if(!dys.length){ toast('اختار يوم عمل واحد على الأقل'); return; }
+    var closedOf=allDays().filter(function(d){ return dys.indexOf(d)<0; });
     if(editingClinic){
       var c=clinicById(editingClinic);
-      if(c){ c.name=nm; c.area=ar2; c.phone=ph; if(c.id===state.clinicId) state.clinic=nm; }
-      toast('اتحفظت بيانات العيادة');
+      if(c){ c.name=nm; c.area=ar2; c.phone=ph; c.days=dys; c.closed=closedOf;
+        if(c.id===state.clinicId){ state.clinic=nm; state.closed=closedOf; } }
+      toast('اتحفظت بيانات العيادة · '+daysText(dys));
     } else {
       var nid='c'+Date.now().toString(36);
-      state.clinics.push({id:nid,name:nm,spec:'باطنة عامة',area:ar2,phone:ph,
-        shift:{start:900,end:1260,step:20},prices:{'كشف جديد':300,'إعادة':100,'استشارة':200},cap:24,closed:[5],online:true});
-      toast('اتضافت '+nm+' — ظبّط مواعيدها وأسعارها من المواعيد والإعدادات');
+      state.clinics.push({id:nid,name:nm,spec:'باطنة عامة',area:ar2,phone:ph,days:dys,closed:closedOf,
+        shift:{start:900,end:1260,step:20},prices:{'كشف جديد':300,'إعادة':100,'استشارة':200},cap:24,online:true});
+      toast('اتضافت '+nm+' · '+daysText(dys));
     }
     persist(); renderClinics(); renderAll(); openClinic(false);
   });
@@ -2883,6 +2929,13 @@ function wire(){
     var html='';
     for(var m=0;m<24*60;m+=30){ html+='<option value="'+minsToHM(m)+'">'+fmtTime(m)+'</option>'; }
     el('dm-from').innerHTML=html; el('dm-to').innerHTML=html;
+  }
+  function renderClinicDays(sel){
+    var box=el('cm-days'); if(!box) return;
+    box.innerHTML=allDays().map(function(d){
+      var on=(sel||[]).indexOf(d)>=0;
+      return '<button type="button" data-cday="'+d+'" class="'+(on?'on':'')+'">'+DAYNAMES[d]+'</button>';
+    }).join('');
   }
   function renderDays(sel){
     var box=el('dm-days'); if(!box) return;
@@ -2916,6 +2969,11 @@ function wire(){
   var da=el('doc-add'); if(da) da.addEventListener('click',function(){ openDoc(true,null); });
   var dxm=el('d-dmodal-x'); if(dxm) dxm.addEventListener('click',function(){ openDoc(false); });
   var dcm=el('d-dmodal-cancel'); if(dcm) dcm.addEventListener('click',function(){ openDoc(false); });
+  var cdaysBox=el('cm-days');
+  if(cdaysBox) cdaysBox.addEventListener('click',function(e){
+    var b=e.target.closest('[data-cday]'); if(!b) return;
+    b.classList.toggle('on');
+  });
   var daysBox=el('dm-days');
   if(daysBox) daysBox.addEventListener('click',function(e){
     var b=e.target.closest('[data-day]'); if(!b) return; b.classList.toggle('on');
