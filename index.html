@@ -1998,7 +1998,9 @@ function current(){
   var b=state.calledId?byId(state.calledId):null;
   if(!b) return null;
   if(b.status==='cancelled'||b.status==='done'||b.status==='missed'||b.status==='noshow') return null;
-  if(!inScope(b) || !inClinic(b)) return null;
+  /* the called number is one fact for every screen: the desk view filter
+     (مرضايا / العيادة كلها) must not hide it from the TV or the patient page */
+  if(!inClinic(b)) return null;
   return b;
 }
 function deskScope(){ return state.deskScope||'all'; }
@@ -2017,9 +2019,9 @@ function todayBookings(iso){
 function scopedBookings(iso){
   return todayBookings(iso).filter(inScope);
 }
-function counts(iso){
+function counts(iso,allScope){
   var c={total:0,newb:0,present:0,waiting:0,missed:0,noshow:0,cancelled:0,done:0};
-  scopedBookings(iso).forEach(function(b){
+  (allScope? todayBookings(iso) : scopedBookings(iso)).forEach(function(b){
     if(b.status==='cancelled'){ c.cancelled++; return; }
     c.total++;
     if(b.status==='booked'){ c.newb++; c.waiting++; }
@@ -2314,7 +2316,7 @@ function renderPatient(){
   var b=byId(state.myBooking)||null;
   if(b && !inClinic(b)) b=null;
   var cur=current();
-  var curNum = cur? cur.num : (b? Math.max(1,b.num-1) : 0);
+  var curNum = cur? cur.num : 0;
   if(!selDoc || !doctorOf(selDoc) || !inClinic(doctorOf(selDoc))) selDoc=(clinicDoctors()[0]||{}).id;
   var doc=doctorOf(selDoc)||{start:state.shift.start,end:state.shift.end,days:[],name:''};
   txt('p-day',dateText());
@@ -2331,7 +2333,7 @@ function renderPatient(){
   }).join('');
   if(b){
     txt('p-num',ar(b.num)); txt('p-type',b.type);
-    txt('p-current',ar(curNum));
+    txt('p-current', cur? ar(cur.num) : '—');
     var before=state.bookings.filter(function(x){
       return x.order<b.order && ['waiting','present','booked','in','called'].indexOf(x.status)>=0;
     }).length;
@@ -2349,11 +2351,12 @@ function renderPatient(){
       txt('p-progress','دورك دلوقتي · توجّه للاستقبال');
       if(bar) bar.style.width='100%';
     } else {
-      txt('p-progress','وصلت '+ar(curNum)+' من '+ar(b.num)+' · متوسط الانتظار ١٢ دقيقة');
+      txt('p-progress', cur? 'وصلت '+ar(curNum)+' من '+ar(b.num)+' · متوسط الانتظار ١٢ دقيقة'
+        : 'لسه مفيش نداء · دورك رقم '+ar(b.num)+' · متوسط الانتظار ١٢ دقيقة');
     }
   } else {
     txt('p-num','—'); txt('p-type','مفيش حجز');
-    txt('p-current',ar(curNum)); txt('p-before','—'); txt('p-eta','—');
+    txt('p-current', cur? ar(cur.num) : '—'); txt('p-before','—'); txt('p-eta','—');
     txt('p-progress','مفيش حجز نشط في العيادة دي · احجز موعد من تحت');
     var bar0=el('p-bar'); if(bar0) bar0.style.width='4%';
   }
@@ -2503,7 +2506,7 @@ function renderTV(){
     return '<div class="item"><div class="nm"><b>'+d.name+'</b><span>'+d.spec+' · '+ar(wait.length)+' في الانتظار</span></div>'+
       '<div class="nums">'+(nums||'<i class="off">—</i>')+'</div></div>';
   }).join('') || '<div class="item"><div class="nm"><b>مفيش أطباء</b></div></div>';
-  var c=counts();
+  var c=counts(null,true);
   txt('t-wait',ar(c.waiting)+' في الانتظار');
   txt('t-avg','متوسط الانتظار ١٢ دقيقة');
   var ac1=activeClinic();
@@ -3325,6 +3328,7 @@ if('BroadcastChannel' in window){
 }
 window.addEventListener('storage',function(e){ if(e.key===KEY) refresh(); });
 go();
+
 setInterval(function(){
   var nm=nowMin();
   if(nm!==lastMin){
