@@ -415,13 +415,15 @@ a{color:inherit;text-decoration:none}
 #v-desk .missed-empty{padding:14px 16px;font-size:11px;color:#a3afaa}
 
 /* toast */
-.toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,16px);z-index:9998;
+.toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,16px);z-index:10060;
   background:rgba(12,58,52,.95);color:#f6f2e7;font-size:12px;padding:11px 20px;border-radius:12px;
   box-shadow:0 18px 34px -14px rgba(10,40,36,.6);opacity:0;transition:.22s ease;pointer-events:none;max-width:80vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(10,30,27,.42);display:grid;place-items:center;z-index:9999;
+  /* confirm dialog must sit in front of every other modal */
+  
   backdrop-filter:blur(3px)}
 .modal[hidden]{display:none}
 .modal-card{width:392px;background:#fff;border-radius:20px;box-shadow:0 40px 70px -30px rgba(10,40,36,.55);
@@ -958,6 +960,13 @@ a{color:inherit;text-decoration:none}
 .cl-card .acts2 button.del{color:var(--bad);border-color:#eddbd6}
 @media(max-width:760px){.cl-grid{grid-template-columns:1fr}}
 
+/* ---------- confirm dialog (always in front of modals) ---------- */
+.modal.ask{z-index:10020}
+.modal.ask .modal-card{width:340px;max-width:calc(100vw - 28px)}
+.modal.ask .modal-head{border-bottom:0;padding-bottom:4px}
+.modal.ask .modal-head p{font-size:11.5px;line-height:1.9;color:var(--ink2)}
+.modal.ask .modal-foot{border-top:0;background:#fff;justify-content:flex-start;padding-top:6px;padding-bottom:16px}
+
 </style>
 </head>
 <body>
@@ -1472,6 +1481,21 @@ a{color:inherit;text-decoration:none}
     </div>
   </div>
 </div>
+  <div class="modal ask" id="d-ask" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="ask-title">تأكيد الحذف</h3>
+          <p id="ask-body"></p>
+        </div>
+        <button class="modal-x" id="ask-x" aria-label="إغلاق">×</button>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" id="ask-cancel">إلغاء</button>
+        <button class="btn primary" id="ask-ok">احذف</button>
+      </div>
+    </div>
+  </div>
 
 </section>
 
@@ -2109,6 +2133,17 @@ function toast(msg){
   toastEl.textContent=msg; toastEl.classList.add('on');
   clearTimeout(toastT); toastT=setTimeout(function(){ toastEl.classList.remove('on'); },2600);
 }
+
+/* ============ confirm dialog (sits in front of every modal) ============ */
+var askCb=null;
+function ask(title, body, okLabel, onOk){
+  var m=el('d-ask'); if(!m){ if(onOk) onOk(); return; }
+  txt('ask-title', title); txt('ask-body', body);
+  var ok=el('ask-ok'); if(ok) ok.textContent=okLabel||'تمام';
+  askCb=onOk||null; m.hidden=false;
+  setTimeout(function(){ if(ok) ok.focus(); },40);
+}
+function askClose(){ var m=el('d-ask'); if(m) m.hidden=true; askCb=null; }
 
 /* ================= desk render ================= */
 function chipOf(b){
@@ -2907,19 +2942,34 @@ function wire(){
     if(ed){ openClinic(true, ed.getAttribute('data-cedit')); return; }
     if(dd){
       var id=dd.getAttribute('data-cdel'), c=clinicById(id); if(!c) return;
-      if((state.clinics||[]).length<=1){ toast('لازم عيادة واحدة على الأقل'); return; }
-      var hasBookings=state.bookings.some(function(b){ return b.clinic===id; });
-      if(hasBookings){ toast('مش هينفع نحذف '+c.name+' وفيه حجوزات مسجلة عليها'); return; }
-      var wasActive=(state.clinicId===id);
-      state.clinics=state.clinics.filter(function(x){ return x.id!==id; });
-      state.doctors=(state.doctors||[]).filter(function(d){ return d.clinic!==id; });
-      if(wasActive){
-        var nx=state.clinics[0];
-        state.clinicId=nx.id; state.clinic=nx.name; state.shift=nx.shift; state.prices=nx.prices;
-        state.cap=nx.cap; state.closed=nx.closed||[]; state.online=nx.online!==false;
-        state.calledId=null; state.deskDoc=null; state.deskScope='all';
-      }
-      persist(); renderClinics(); renderDocs(); renderAll(); toast('اتحذفت '+c.name);
+      if((state.clinics||[]).length<=1){ toast('لازم عيادة واحدة على الأقل — ضيف عيادة جديدة الأول'); return; }
+      var other=(state.clinics||[]).filter(function(x){ return x.id!==id; })[0];
+      var onIt=state.bookings.filter(function(b){ return b.clinic===id; });
+      var doClinicDel=function(){
+        var wasActive=(state.clinicId===id);
+        state.clinics=state.clinics.filter(function(x){ return x.id!==id; });
+        state.doctors=(state.doctors||[]).filter(function(d){ return d.clinic!==id; });
+        if(wasActive){
+          var nx=state.clinics[0];
+          state.clinicId=nx.id; state.clinic=nx.name; state.shift=nx.shift; state.prices=nx.prices;
+          state.cap=nx.cap; state.closed=nx.closed||[]; state.online=nx.online!==false;
+          state.calledId=null; state.deskDoc=null; state.deskScope='all';
+        }
+        persist(); renderClinics(); renderDocs(); renderAll(); toast('اتحذفت '+c.name);
+      };
+      if(!onIt.length){ doClinicDel(); return; }
+      var keepDocs=doctors().filter(function(d){ return d.clinic!==id; });
+      var toDoc=keepDocs.filter(function(d){ return d.clinic===other.id; })[0]||keepDocs[0];
+      ask('حذف '+c.name,
+        'عليها '+ar(onIt.length)+' حجز مسجّل. هنحذفها وننقل الحجوزات لـ'+other.name+
+        (toDoc? ' مع '+toDoc.name : '')+'. مفيش حجز هيضيع.',
+        'احذف وانقل الحجوزات', function(){
+          onIt.forEach(function(b){
+            b.clinic=other.id;
+            if(toDoc && !keepDocs.some(function(d){ return d.id===b.doctor; })) b.doctor=toDoc.id;
+          });
+          doClinicDel();
+        });
     }
   });
 
@@ -3002,14 +3052,30 @@ function wire(){
     if(ed){ openDoc(true, ed.getAttribute('data-dedit')); return; }
     if(dd){
       var id=dd.getAttribute('data-ddel'), d=doctorOf(id); if(!d) return;
-      if(doctors().length<=1){ toast('لازم طبيب واحد على الأقل'); return; }
-      var others=doctors().filter(function(x){ return x.id!==id; }), moved=0;
-      state.bookings.forEach(function(b){ if(b.doctor===id){ b.doctor=others[0].id; moved++; } });
-      state.doctors=others;
-      persist(); renderClinics(); renderDocs(); renderAll();
-      toast('اتحذف '+d.name+(moved? ' · اتنقل '+ar(moved)+' حجز لـ'+others[0].name : ''));
+      if(doctors().length<=1){ toast('لازم طبيب واحد على الأقل — ضيف طبيب جديد الأول'); return; }
+      var others=doctors().filter(function(x){ return x.id!==id; });
+      var hisBk=state.bookings.filter(function(b){ return b.doctor===id; });
+      var doDocDel=function(){
+        var moved=0;
+        state.bookings.forEach(function(b){ if(b.doctor===id){ b.doctor=others[0].id; moved++; } });
+        state.doctors=others;
+        persist(); renderClinics(); renderDocs(); renderAll();
+        toast('اتحذف '+d.name+(moved? ' · اتنقل '+ar(moved)+' حجز لـ'+others[0].name : ''));
+      };
+      if(!hisBk.length){ doDocDel(); return; }
+      ask('حذف '+d.name,
+        'عليه '+ar(hisBk.length)+' حجز مسجّل. هنحذفه وننقل الحجوزات لـ'+others[0].name+'. مفيش حجز هيضيع.',
+        'احذف وانقل الحجوزات', doDocDel);
     }
   });
+  var askM=el('d-ask');
+  if(askM){
+    if(el('ask-x')) el('ask-x').addEventListener('click',askClose);
+    if(el('ask-cancel')) el('ask-cancel').addEventListener('click',askClose);
+    if(el('ask-ok')) el('ask-ok').addEventListener('click',function(){ var f=askCb; askClose(); if(f) f(); });
+    askM.addEventListener('click',function(e){ if(e.target===askM) askClose(); });
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape' && !askM.hidden) askClose(); });
+  }
   var sb=el('d-settings-btn'); if(sb) sb.addEventListener('click',function(){ renderClinics(); renderDocs(); openModal(true); });
   var hbtn=el('d-hours-btn'); if(hbtn) hbtn.addEventListener('click',function(){ openHours(true); });
   var ddb=el('d-datebadge'); if(ddb){ ddb.addEventListener('click',function(e){ e.stopPropagation(); toggleCal(); }); ddb.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggleCal(); } }); }
