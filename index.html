@@ -868,6 +868,47 @@ a{color:inherit;text-decoration:none}
 #v-desk .row .type em.dn{display:block;font-style:normal;font-size:9.5px;color:#a3afaa;margin-top:2px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+/* ---------- desk date badge (clear from first glance) ---------- */
+.datebar{display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap}
+.datebadge{display:inline-flex;align-items:center;gap:1px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:3px 4px;box-shadow:0 1px 2px rgba(20,40,35,.06)}
+.datebadge b{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.2px;padding:0 9px;white-space:nowrap}
+.db-arrow{width:27px;height:27px;border:0;background:#f1eee4;border-radius:8px;color:var(--brand);font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center;font-family:inherit;padding:0}
+.db-arrow:hover{background:#e7e2d3}
+.db-today{height:27px;padding:0 11px;border-radius:9px;border:1px solid #cfe0db;background:#eaf2ef;color:var(--brand);font-family:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+.db-today[hidden]{display:none}
+@media(max-width:520px){
+  .datebadge b{font-size:13.5px;padding:0 7px}
+  .datebar{gap:6px;margin-top:8px}
+  .datebar s{flex-basis:100%;margin-top:1px}
+}
+
+/* ---------- settings cards ---------- */
+.set-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;align-items:start}
+.set-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 13px}
+.set-card h4{margin:0 0 10px;font-size:12.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:7px}
+.set-card h4 i{width:6px;height:6px;border-radius:50%;background:var(--brand);display:block;flex:none}
+.set-card .prow{margin:0 0 7px}
+.set-card .prow:last-child{margin-bottom:0}
+.set-card .docs-h{margin-bottom:7px}
+.set-note{margin:0 0 9px;font-size:12px;color:var(--ink2);font-weight:600}
+@media(max-width:760px){.set-grid{grid-template-columns:1fr}}
+.modal-card.sets{width:880px;max-height:88vh;overflow:auto}
+@media (max-width:920px){.modal-card.sets{width:calc(100vw - 26px)}}
+.set-card .doc-row{background:#fbfaf6}
+.set-card .doc-row .di b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px){
+  .set-card{padding:10px 11px}
+  .set-card .docs-h{flex-wrap:wrap;gap:6px}
+  .set-card .prow{flex-wrap:wrap;gap:5px}
+  .set-card .prow>span{flex:1 1 100%}
+  .set-card .prow .wide-in,.set-card .prow input{flex:1 1 100%;width:100%;min-width:0}
+  .set-card .doc-row{flex-wrap:wrap}
+  .set-card .doc-row .di{flex:1 1 100%;order:2}
+  .set-card .doc-row .dm{order:1}
+  .set-card .doc-row .acts2{order:3;width:100%;justify-content:flex-start;margin-top:6px}
+  .set-card .doc-row .di b{white-space:normal}
+}
+
 </style>
 </head>
 <body>
@@ -1101,10 +1142,14 @@ a{color:inherit;text-decoration:none}
   <main>
     <header class="top">
       <div>
-        <h1>الحجوزات اليوم</h1>
-        <div class="sub">
-          <span id="d-date">الاثنين ٢١ ديسمبر ٢٠٢٦</span>
-          <span>·</span>
+        <h1 id="d-h1">حجوزات اليوم</h1>
+        <div class="datebar">
+          <div class="datebadge">
+            <button class="db-arrow" id="d-dayprev" aria-label="اليوم اللي فات">›</button>
+            <b id="d-date">الاثنين ٢١ ديسمبر ٢٠٢٦</b>
+            <button class="db-arrow" id="d-daynext" aria-label="اليوم اللي بعده">‹</button>
+          </div>
+          <button class="db-today" id="d-daytoday">النهاردة</button>
           <s id="d-shift"><i></i> الفترة المسائية شغالة</s>
         </div>
       </div>
@@ -1264,29 +1309,38 @@ a{color:inherit;text-decoration:none}
     </div>
   </main>
   <div class="modal" id="d-modal" hidden>
-    <div class="modal-card">
+    <div class="modal-card sets">
       <div class="modal-head">
         <div>
-          <h3>إعدادات العيادة</h3>
-          <p>اسم العيادة وأسعار الزيارات. المواعيد والإجازات ليها شاشة لوحدها.</p>
+          <h3>الإعدادات</h3>
+          <p>العيادة والدكاترة والأسعار. كل حاجة في مكانها.</p>
         </div>
         <button class="modal-x" id="d-modal-x" aria-label="إغلاق">×</button>
       </div>
-      <div class="modal-body">
-        <label class="prow"><span>اسم العيادة</span><input id="s-clinic" class="wide-in" value="عيادة د. سلمى عبد الرحمن"></label>
-        <label class="prow"><span>سعر الكشف الجديد</span><input id="p-price-new" class="num" inputmode="numeric" value="٣٠٠"><em>ج.م</em></label>
-        <label class="prow"><span>سعر الإعادة</span><input id="p-price-re" class="num" inputmode="numeric" value="١٠٠"><em>ج.م</em></label>
-        <label class="prow"><span>سعر الاستشارة</span><input id="p-price-cons" class="num" inputmode="numeric" value="٢٠٠"><em>ج.م</em></label>
-        <div class="docs-block">
-          <div class="docs-h"><b>العيادات</b><button class="btn ghost tiny" id="cl-add" type="button">+ عيادة جديدة</button></div>
+      <div class="modal-body set-grid">
+        <section class="set-card">
+          <h4><i></i> العيادة</h4>
+          <label class="prow"><span>اسم العيادة</span><input id="s-clinic" class="wide-in" value="عيادة د. سلمى عبد الرحمن"></label>
+          <div class="docs-h" style="margin-top:10px"><b>العيادات</b><button class="btn ghost tiny" id="cl-add" type="button">+ عيادة</button></div>
           <div class="doc-list" id="cl-list"></div>
-          <p class="docs-hint">كل عيادة ليها مواعيدها وأسعارها وطابورها لوحدها، وملف المريض واحد للكل.</p>
-        </div>
-        <div class="docs-block">
-          <div class="docs-h"><b>الأطباء</b><button class="btn ghost tiny" id="doc-add" type="button">+ طبيب جديد</button></div>
+        </section>
+        <section class="set-card">
+          <h4><i></i> الدكاترة</h4>
           <div class="doc-list" id="doc-list"></div>
-          <p class="docs-hint">كل طبيب ليه أيامه ومواعيده وطابوره لوحده، والحجز أونلاين بيختار الطبيب الأول.</p>
-        </div>
+          <button class="btn ghost tiny" id="doc-add" type="button" style="margin-top:8px">+ طبيب جديد</button>
+        </section>
+        <section class="set-card">
+          <h4><i></i> الأسعار</h4>
+          <label class="prow"><span>كشف جديد</span><input id="p-price-new" class="num" inputmode="numeric" value="٣٠٠"><em>ج.م</em></label>
+          <label class="prow"><span>إعادة</span><input id="p-price-re" class="num" inputmode="numeric" value="١٠٠"><em>ج.م</em></label>
+          <label class="prow"><span>استشارة</span><input id="p-price-cons" class="num" inputmode="numeric" value="٢٠٠"><em>ج.م</em></label>
+        </section>
+        <section class="set-card">
+          <h4><i></i> المواعيد</h4>
+          <p class="set-note" id="set-hours-txt">٣:٠٠ م – ٩:٠٠ م</p>
+          <p class="set-note" id="set-meta">أقصى ٢٤ حجز في اليوم · الحجز أونلاين مفتوح</p>
+          <button class="btn ghost tiny" id="set-hours" type="button">تعديل المواعيد والإجازات</button>
+        </section>
       </div>
       <div class="modal-foot">
         <button class="btn ghost" id="d-modal-cancel">إلغاء</button>
@@ -1625,7 +1679,7 @@ var INSTANCE=Math.random().toString(36).slice(2);
 var openModal=function(){}, openHours=function(){}, flq='';
 var filesOrder=[], filesScroll=0, restoreFilesScroll=false, filePhone='', filesAnchor='', fileTab='overview';
 var state=null, chan=null, selSlot=null, selDate=null, selType='كشف جديد', filter='all', q='', selDoc=null;
-var audioOn=false, actx=null, lastAnnounced=null, lastMin=-1, route='home', fileId=null, lastFileId=null;
+var audioOn=false, actx=null, lastAnnounced=null, lastMin=-1, route='home', fileId=null, lastFileId=null, viewDate=null;
 
 function seed(){
   function mk(num,name,phone,type,slot,status,urgent){
@@ -1650,13 +1704,23 @@ function seed(){
     mk(15,'ياسمين كمال','٠١٢٩ ١١١ ٢٢٣٣','استشارة',1220,'waiting')
   ];
   var docMap={1:'d1',2:'d1',3:'d3',4:'d1',5:'d2',6:'d1',7:'d1',8:'d1',9:'d3',10:'d1',11:'d1',12:'d2',13:'d1',14:'d1',15:'d2'};
-  b.forEach(function(x){ x.doctor=docMap[x.num]||'d1'; x.clinic='c1'; });
+  b.forEach(function(x){ x.doctor=docMap[x.num]||'d1'; x.clinic='c1'; x.date='2026-12-21'; });
   [{id:'x1',num:1,name:'هاني عبد العزيز',phone:'٠١٢٢ ١١١ ٢٢٣٣',type:'كشف جديد',slot:1080,status:'present'},
    {id:'x2',num:2,name:'سماح فتحي',phone:'٠١٢٥ ٤٤٤ ٧٧٨٨',type:'إعادة',slot:1100,status:'waiting'},
    {id:'x3',num:3,name:'عمرو زكي',phone:'٠١٢٦ ٩٩٩ ١١٢٢',type:'استشارة',slot:1120,status:'waiting'},
    {id:'x4',num:4,name:'لبنى مراد',phone:'٠١٢٣ ٣٣٣ ٥٥٦٦',type:'كشف جديد',slot:1140,status:'waiting'}
   ].forEach(function(x){
     x.urgent=false; x.order=x.slot; x.createdAt=Date.now(); x.clinic='c2'; x.doctor='d4'; b.push(x);
+  });
+  [{num:1,name:'سلمى رشاد',phone:'٠١١١ ٢٣٤ ٥٦٧٨',type:'كشف جديد',slot:960,status:'done',doctor:'d1',date:'2026-12-20'},
+   {num:2,name:'نهى فؤاد',phone:'٠١٠٠ ١١٢ ٢٢ ٣٣',type:'استشارة',slot:1020,status:'done',doctor:'d1',date:'2026-12-20'},
+   {num:3,name:'طارق منير',phone:'٠١٢٢ ٣٣٣ ٤٤٤٥',type:'إعادة',slot:1080,status:'done',doctor:'d2',date:'2026-12-20'},
+   {num:4,name:'منى صابر',phone:'٠١١٥ ٦٦٧ ٧٧٨٨',type:'كشف جديد',slot:1140,status:'cancelled',doctor:'d1',date:'2026-12-20'},
+   {num:1,name:'أحمد شريف',phone:'٠١٠٣ ٤٤٤ ٥٥٦٦',type:'كشف جديد',slot:1020,status:'booked',doctor:'d1',date:'2026-12-22'},
+   {num:2,name:'لبنى مراد',phone:'٠١٢٣ ٣٣٣ ٥٥٦٦',type:'إعادة',slot:1080,status:'booked',doctor:'d2',date:'2026-12-22'},
+   {num:3,name:'حازم فتحي',phone:'٠١٢٧ ٣٣٤ ٤٤٥٥',type:'استشارة',slot:1140,status:'booked',doctor:'d3',date:'2026-12-22'}
+  ].forEach(function(x,i){
+    x.id='pd'+i; x.urgent=false; x.order=x.slot; x.createdAt=Date.now(); x.clinic='c1'; b.push(x);
   });
   return {
     v:1,
@@ -1747,12 +1811,14 @@ function refresh(){
 function nowMs(){ return state.clock.base + (Date.now()-state.clock.at); }
 function nowMin(){ var d=new Date(nowMs()); return d.getHours()*60+d.getMinutes(); }
 function clockText(){ var d=new Date(nowMs()); return fmtTime(d.getHours()*60+d.getMinutes()); }
-function dateText(){
+function dateText(iso){
   try{
-    var d=new Date((state.date||'2026-12-21')+'T12:00:00');
-    return new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(d);
+    var d=new Date(((iso||state.date)||'2026-12-21')+'T12:00:00');
+    return new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(d).replace(/،/g,'');
   }catch(e){ return state.date||''; }
 }
+function deskDate(){ return viewDate||state.date; }
+function setViewDate(iso){ viewDate=iso; renderDesk(); }
 function isoOf(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
 function addDays(iso,n){ var d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return isoOf(d); }
 function dayLabel(iso){
@@ -1822,15 +1888,16 @@ function deskDoc(){
 function inScope(b){ return deskScope()==='all' || b.doctor===deskDoc(); }
 function callable(){ return state.bookings.filter(function(b){ return (b.status==='waiting'||b.status==='present') && (b.date||state.date)===state.date && inScope(b) && inClinic(b); }).sort(sorted); }
 function upcomingAfter(order){ return callable().filter(function(b){ return b.order>order; }); }
-function todayBookings(){
-  return state.bookings.filter(function(b){ return (b.date||state.date)===state.date && inClinic(b); });
+function todayBookings(iso){
+  iso=iso||state.date;
+  return state.bookings.filter(function(b){ return (b.date||state.date)===iso && inClinic(b); });
 }
-function scopedBookings(){
-  return todayBookings().filter(inScope);
+function scopedBookings(iso){
+  return todayBookings(iso).filter(inScope);
 }
-function counts(){
+function counts(iso){
   var c={total:0,newb:0,present:0,waiting:0,missed:0,noshow:0,cancelled:0,done:0};
-  scopedBookings().forEach(function(b){
+  scopedBookings(iso).forEach(function(b){
     if(b.status==='cancelled'){ c.cancelled++; return; }
     c.total++;
     if(b.status==='booked'){ c.newb++; c.waiting++; }
@@ -1842,15 +1909,15 @@ function counts(){
   });
   return c;
 }
-function typeCounts(){
+function typeCounts(iso){
   var o={'كشف جديد':0,'إعادة':0,'استشارة':0};
-  scopedBookings().forEach(function(b){
+  scopedBookings(iso).forEach(function(b){
     if(b.status!=='cancelled'&&o[b.type]!==undefined) o[b.type]++;
   });
   return o;
 }
-function revenue(){
-  var tc=typeCounts(), r=0;
+function revenue(iso){
+  var tc=typeCounts(iso), r=0;
   Object.keys(tc).forEach(function(k){ r += tc[k]*(state.prices[k]||0); });
   return r;
 }
@@ -1985,8 +2052,9 @@ function rowHTML(b){
     '<div class="acts">'+actsHTML+'</div>'+
   '</div>';
 }
-function filtered(){
-  var list=state.bookings.filter(function(b){ return (b.date||state.date)===state.date && inScope(b) && inClinic(b); }).sort(sorted);
+function filtered(iso){
+  iso=iso||state.date;
+  var list=state.bookings.filter(function(b){ return (b.date||state.date)===iso && inScope(b) && inClinic(b); }).sort(sorted);
   if(q){
     list=list.filter(function(b){ return b.name.indexOf(q)>=0 || (digits(q) && digits(b.phone).indexOf(digits(q))>=0); });
   }
@@ -1996,11 +2064,12 @@ function filtered(){
   return list;
 }
 function renderDesk(){
-  var c=counts(), rev=revenue(), tc=typeCounts();
+  var dd=deskDate();
+  var c=counts(dd), rev=revenue(dd), tc=typeCounts(dd);
   txt('d-totalnav',ar(c.total));
   txt('d-totalv',ar(c.total));
   var nv=el('d-newv'); if(nv){ nv.textContent='+'+ar(c.newb)+' جديد'; nv.style.display=c.newb?'':'none'; }
-  var last=0; state.bookings.forEach(function(b){ if(b.status!=='cancelled'&&b.slot>last) last=b.slot; });
+  var last=0; state.bookings.forEach(function(b){ if(b.status!=='cancelled'&&(b.date||state.date)===dd&&b.slot>last) last=b.slot; });
   txt('d-last','آخر حجز '+fmtTime(last));
   txt('d-presentv',ar(c.present)); txt('d-presentm','من '+ar(c.total));
   txt('d-waitv',ar(c.waiting)); txt('d-waitm','~'+ar(12)+' د');
@@ -2008,17 +2077,17 @@ function renderDesk(){
   txt('d-missednote', c.missed? 'مستنيين يرجعوا للطابور' : 'الرقم محفوظ وممكن يرجع');
   txt('d-cancelv',ar(c.cancelled));
   txt('d-cancelm',ar((c.total+c.cancelled)?Math.round(c.cancelled/(c.total+c.cancelled)*100):0)+'٪');
-  var lastCancel=null; state.bookings.forEach(function(b){ if(b.status==='cancelled'&&(!lastCancel||b.slot>lastCancel.slot)) lastCancel=b; });
+  var lastCancel=null; state.bookings.forEach(function(b){ if(b.status==='cancelled'&&(b.date||state.date)===dd&&(!lastCancel||b.slot>lastCancel.slot)) lastCancel=b; });
   txt('d-cancelnote', lastCancel? 'آخر إلغاء '+fmtTime(lastCancel.slot) : 'مفيش إلغاء');
   txt('d-money',arMoney(rev));
   txt('d-types','كشف '+ar(tc['كشف جديد'])+' · إعادة '+ar(tc['إعادة'])+' · استشارة '+ar(tc['استشارة']));
   txt('f-all',ar(c.total)); txt('f-waiting',ar(c.waiting)); txt('f-present',ar(c.present)); txt('f-cancelled',ar(c.cancelled));
 
-  var list=filtered();
+  var list=filtered(dd);
   var shown=list;
   el('d-rows').innerHTML = shown.map(rowHTML).join('') || '<div class="missed-empty">مفيش حجوزات مطابقة</div>';
-  var future=state.bookings.filter(function(b){ return (b.date||state.date)!==state.date && b.status!=='cancelled'; }).length;
-  txt('d-foot','عرض '+ar(shown.length)+' حجز · بيتم التحديث لحظيًا'+(future?' · +'+ar(future)+' في أيام جاية':''));
+  var future=state.bookings.filter(function(b){ return (b.date||state.date)!==dd && b.status!=='cancelled' && inClinic(b); }).length;
+  txt('d-foot','عرض '+ar(shown.length)+' حجز · بيتم التحديث لحظيًا'+(future?' · +'+ar(future)+' في أيام تانية':''));
 
   var cs=el('d-clinicsel');
   if(cs){
@@ -2062,7 +2131,12 @@ function renderDesk(){
       '<div class="acts">'+acts+'</div></div>';
   }).join('') || '<div class="missed-empty">مفيش حد فاته دوره · لو ناديت رقم ومسجلش حضور، هيتحول هنا ومش هيتلغي.</div>';
 
-  txt('d-date',dateText());
+  txt('d-date',dateText(dd));
+  var isToday=(dd===state.date);
+  txt('d-h1', isToday? 'حجوزات اليوم' : 'حجوزات '+dayLabel(dd).wd);
+  var dbt=el('d-daytoday'); if(dbt){ if(isToday) dbt.setAttribute('hidden',''); else dbt.removeAttribute('hidden'); }
+  var sht=el('set-hours-txt'); if(sht) sht.textContent=fmtTime(state.shift.start)+' – '+fmtTime(state.shift.end);
+  var smt=el('set-meta'); if(smt) smt.textContent='أقصى '+ar(state.cap||24)+' حجز في اليوم · الحجز أونلاين '+(state.online?'مفتوح':'مقفول');
   txt('d-hours',fmtTime(state.shift.start)+' – '+fmtTime(state.shift.end));
   txt('d-hours-note','الجمعة إجازة · الحجز أونلاين '+(state.online?'مفتوح':'مقفول'));
   var sw=el('d-online'); if(sw){ sw.className='sw'+(state.online?'':' off'); sw.setAttribute('aria-checked',state.online?'true':'false'); }
@@ -2808,6 +2882,10 @@ function wire(){
   });
   var sb=el('d-settings-btn'); if(sb) sb.addEventListener('click',function(){ renderClinics(); renderDocs(); openModal(true); });
   var hbtn=el('d-hours-btn'); if(hbtn) hbtn.addEventListener('click',function(){ openHours(true); });
+  var dpv=el('d-dayprev'); if(dpv) dpv.addEventListener('click',function(){ setViewDate(addDays(deskDate(),-1)); });
+  var dnx=el('d-daynext'); if(dnx) dnx.addEventListener('click',function(){ setViewDate(addDays(deskDate(),1)); });
+  var dtv=el('d-daytoday'); if(dtv) dtv.addEventListener('click',function(){ setViewDate(state.date); });
+  var shb=el('set-hours'); if(shb) shb.addEventListener('click',function(){ openModal(false); openHours(true); });
   var mx=el('d-modal-x'); if(mx) mx.addEventListener('click',function(){ openModal(false); });
   var mc=el('d-modal-cancel'); if(mc) mc.addEventListener('click',function(){ openModal(false); });
   var ms=el('d-modal-save');
